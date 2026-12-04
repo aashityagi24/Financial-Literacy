@@ -25,7 +25,12 @@ export async function uploadFile(file, destType, directEndpoint, onProgress) {
       const formData = new FormData();
       formData.append('file', file);
       reportProgress(50);
-      const res = await axios.post(`${API}${directEndpoint}`, formData);
+      let res;
+      try {
+        res = await axios.post(`${API}${directEndpoint}`, formData);
+      } catch (err) {
+        throw new Error(err.response?.data?.detail || err.message);
+      }
       reportProgress(100);
       hideUploadProgress();
       return res.data;

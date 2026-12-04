@@ -6,7 +6,7 @@ import os
 import shutil
 import zipfile
 import threading
-from services.object_storage import put_object, get_object
+from services.object_storage import put_object, get_object, StorageQuotaError
 
 # In-memory store for background assembly jobs.
 # key: job_id (str), value: {"status": "pending"|"done"|"error", "url": str|None, "error": str|None}
@@ -32,6 +32,13 @@ for dir_path in [THUMBNAILS_DIR, PDFS_DIR, ACTIVITIES_DIR, VIDEOS_DIR, STORE_IMA
 
 router = APIRouter(prefix="/upload", tags=["uploads"])
 
+def _put(relative_path: str, data: bytes, content_type: str):
+    """Thin wrapper that converts StorageQuotaError → HTTP 402."""
+    try:
+        put_object(relative_path, data, content_type)
+    except StorageQuotaError as e:
+        raise HTTPException(status_code=402, detail=str(e))
+
 @router.post("/image")
 async def upload_general_image(file: UploadFile = File(...)):
     """Upload a general image (for glossary, etc.) - Max recommended size: 500KB, 400x400px. Supports WebP for lighter files."""
@@ -52,7 +59,7 @@ async def upload_general_image(file: UploadFile = File(...)):
     
     filename = f"img_{uuid.uuid4().hex[:12]}.{file_ext}"
     content = await file.read()
-    put_object(f"glossary/{filename}", content, file.content_type)
+    _put(f"glossary/{filename}", content, file.content_type)
     
     return {"url": f"/api/uploads/glossary/{filename}"}
 
@@ -77,7 +84,7 @@ async def upload_glossary_video(file: UploadFile = File(...)):
     
     filename = f"vid_{uuid.uuid4().hex[:12]}.{file_ext}"
     content = await file.read()
-    put_object(f"glossary/{filename}", content, file.content_type)  # Store in same category
+    _put(f"glossary/{filename}", content, file.content_type)  # Store in same category
     
     return {"url": f"/api/uploads/glossary/{filename}"}
 
@@ -90,7 +97,7 @@ async def upload_badge_image(file: UploadFile = File(...)):
     file_ext = file.filename.split(".")[-1] if "." in file.filename else "png"
     filename = f"badge_{uuid.uuid4().hex[:12]}.{file_ext}"
     content = await file.read()
-    put_object(f"badges/{filename}", content, file.content_type)
+    _put(f"badges/{filename}", content, file.content_type)
     
     return {"url": f"/api/uploads/badges/{filename}"}
 
@@ -103,7 +110,7 @@ async def upload_thumbnail(file: UploadFile = File(...)):
     file_ext = file.filename.split(".")[-1] if "." in file.filename else "png"
     filename = f"{uuid.uuid4().hex[:16]}.{file_ext}"
     content = await file.read()
-    put_object(f"thumbnails/{filename}", content, file.content_type)
+    _put(f"thumbnails/{filename}", content, file.content_type)
     
     return {"url": f"/api/uploads/thumbnails/{filename}"}
 
@@ -115,7 +122,7 @@ async def upload_pdf(file: UploadFile = File(...)):
     
     filename = f"{uuid.uuid4().hex[:16]}.pdf"
     content = await file.read()
-    put_object(f"pdfs/{filename}", content, "application/pdf")
+    _put(f"pdfs/{filename}", content, "application/pdf")
     
     return {"url": f"/api/uploads/pdfs/{filename}"}
 
@@ -189,7 +196,7 @@ async def upload_html_file(file: UploadFile = File(...)):
     
     folder_name = uuid.uuid4().hex[:16]
     content = await file.read()
-    put_object(f"activities/{folder_name}/index.html", content, "text/html")
+    _put(f"activities/{folder_name}/index.html", content, "text/html")
     
     return {"url": f"/api/uploads/activities/{folder_name}/index.html", "folder": folder_name}
 
@@ -205,7 +212,7 @@ async def upload_video_file(file: UploadFile = File(...)):
     # Generate unique filename
     filename = f"{uuid.uuid4().hex[:16]}{file_ext}"
     content = await file.read()
-    put_object(f"videos/{filename}", content, file.content_type)
+    _put(f"videos/{filename}", content, file.content_type)
     
     return {"url": f"/api/uploads/videos/{filename}"}
 
@@ -224,7 +231,7 @@ async def upload_walkthrough_video(file: UploadFile = File(...), user_type: str 
     # Use user_type in filename for walkthrough video (overwrites any previous one for that type)
     filename = f"walkthrough_{user_type}{file_ext}"
     content = await file.read()
-    put_object(f"videos/{filename}", content, file.content_type)
+    _put(f"videos/{filename}", content, file.content_type)
     
     return {"url": f"/api/uploads/videos/{filename}"}
 
@@ -244,7 +251,7 @@ async def upload_walkthrough_poster(file: UploadFile = File(...), user_type: str
     content = await file.read()
     if not content:
         raise HTTPException(status_code=400, detail="Empty file received")
-    put_object(f"thumbnails/{filename}", content, ct or "image/jpeg")
+    _put(f"thumbnails/{filename}", content, ct or "image/jpeg")
 
     return {"url": f"/api/uploads/thumbnails/{filename}"}
 
@@ -259,7 +266,7 @@ async def upload_goal_image(file: UploadFile = File(...)):
     file_ext = os.path.splitext(file.filename)[1].lower() or ".jpg"
     filename = f"goal_{uuid.uuid4().hex[:16]}{file_ext}"
     content = await file.read()
-    put_object(f"thumbnails/{filename}", content, file.content_type)
+    _put(f"thumbnails/{filename}", content, file.content_type)
     
     return {"url": f"/api/uploads/thumbnails/{filename}"}
 
@@ -272,7 +279,7 @@ async def upload_store_image(file: UploadFile = File(...)):
     file_ext = file.filename.split(".")[-1] if "." in file.filename else "png"
     filename = f"{uuid.uuid4().hex[:16]}.{file_ext}"
     content = await file.read()
-    put_object(f"store/{filename}", content, file.content_type)
+    _put(f"store/{filename}", content, file.content_type)
     
     return {"url": f"/api/uploads/store/{filename}"}
 
@@ -285,7 +292,7 @@ async def upload_investment_image(file: UploadFile = File(...)):
     file_ext = file.filename.split(".")[-1] if "." in file.filename else "png"
     filename = f"{uuid.uuid4().hex[:16]}.{file_ext}"
     content = await file.read()
-    put_object(f"investments/{filename}", content, file.content_type)
+    _put(f"investments/{filename}", content, file.content_type)
     
     return {"url": f"/api/uploads/investments/{filename}"}
 
@@ -330,7 +337,10 @@ async def chunked_upload_part(
 ):
     """Upload a single chunk"""
     content = await file.read()
-    put_object(f"chunks/{upload_id}/chunk_{chunk_index:04d}", content, "application/octet-stream")
+    try:
+        put_object(f"chunks/{upload_id}/chunk_{chunk_index:04d}", content, "application/octet-stream")
+    except StorageQuotaError as e:
+        raise HTTPException(status_code=402, detail=str(e))
     return {"chunk_index": chunk_index, "received": len(content)}
 
 @router.post("/chunked/complete")
@@ -419,7 +429,11 @@ async def chunked_upload_complete(
                 ".pdf": "application/pdf", ".png": "image/png", ".jpg": "image/jpeg",
                 ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp",
             }.get(file_ext, "application/octet-stream")
-            put_object(f"{url_prefix}/{final_filename}", assembled, content_type_guess)
+            try:
+                put_object(f"{url_prefix}/{final_filename}", assembled, content_type_guess)
+            except StorageQuotaError as e:
+                _upload_jobs[job_id] = {"status": "error", "url": None, "error": str(e)}
+                return
 
             # Clean up chunks in background so we don't hold the job result
             def _cleanup():

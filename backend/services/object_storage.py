@@ -3,6 +3,10 @@
 import os
 import requests
 
+
+class StorageQuotaError(Exception):
+    """Raised when object storage returns 402 Payment Required."""
+
 STORAGE_BASE = (os.environ.get("INTEGRATION_PROXY_URL") or "").strip() or "https://integrations.emergentagent.com"
 STORAGE_URL = STORAGE_BASE.rstrip("/") + "/objstore/api/v1/storage"
 EMERGENT_KEY = os.environ.get("EMERGENT_LLM_KEY")
@@ -31,6 +35,8 @@ def put_object(relative_path: str, data: bytes, content_type: str) -> dict:
         headers={"X-Storage-Key": key, "Content-Type": content_type},
         data=data, timeout=300,
     )
+    if resp.status_code == 402:
+        raise StorageQuotaError("Object storage quota exceeded. Please add balance at Profile → Manage Plan → Universal Key.")
     resp.raise_for_status()
     return resp.json()
 
@@ -46,6 +52,8 @@ def put_object_path(relative_path: str, file_path, content_type: str) -> dict:
             headers={"X-Storage-Key": key, "Content-Type": content_type},
             data=fh, timeout=600,
         )
+    if resp.status_code == 402:
+        raise StorageQuotaError("Object storage quota exceeded. Please add balance at Profile → Manage Plan → Universal Key.")
     resp.raise_for_status()
     return resp.json()
 

@@ -863,7 +863,7 @@ export default function ContentManagement({ user }) {
       setForm(prev => ({ ...prev, thumbnail: res.url }));
       toast.success('Thumbnail uploaded');
     } catch (error) {
-      toast.error('Failed to upload thumbnail');
+      toast.error(error.response?.data?.detail || error.message || 'Failed to upload thumbnail');
     }
   };
   
@@ -876,7 +876,7 @@ export default function ContentManagement({ user }) {
       }));
       toast.success('PDF uploaded');
     } catch (error) {
-      toast.error('Failed to upload PDF');
+      toast.error(error.response?.data?.detail || error.message || 'Failed to upload PDF');
     }
   };
   
