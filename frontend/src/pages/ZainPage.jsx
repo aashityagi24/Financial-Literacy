@@ -308,6 +308,7 @@ export default function ZainPage() {
               fbq('track', 'StartTrial',  { value: val, currency: 'INR' }, { eventID: `${payId}_t` });
             }
             setShowCheckout(false);
+            document.body.style.overflow = '';
             navigate(`/complete-signup?order_id=${resp.razorpay_order_id}`);
           } catch {
             setFormErr('Payment verification failed. Please contact support.');
@@ -319,6 +320,7 @@ export default function ZainPage() {
         modal:   {
           ondismiss: () => {
             setProcessing(false);
+            document.body.style.overflow = '';
             if (!_rzpPaymentSucceeded && !_rzpPaymentFailed) {
               fbq('trackCustom', 'PaymentAbandoned', { value: _val, currency: 'INR', content_name: '1 Day', reason: 'dismissed' });
             }
@@ -330,8 +332,10 @@ export default function ZainPage() {
         fbq('trackCustom', 'PaymentAbandoned', { value: _val, currency: 'INR', content_name: '1 Day', reason: 'failed' });
         setFormErr(`Payment failed: ${r.error.description}`);
         setProcessing(false);
+        document.body.style.overflow = '';
       });
       setShowCheckout(false);
+      document.body.style.overflow = 'hidden';
       rzp.open();
     } catch (err) {
       setFormErr(err.response?.data?.detail || 'Failed to initiate payment. Please try again.');
@@ -645,7 +649,7 @@ export default function ZainPage() {
           data-testid="zain-checkout-overlay"
           onClick={e => { if (e.target === e.currentTarget) { setShowCheckout(false); setProcessing(false); } }}>
           <div
-            className="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl p-6 pb-8 sm:pb-6"
+            className="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl p-6 pb-8 sm:pb-6 max-h-[90dvh] overflow-y-auto"
             data-testid="zain-checkout-modal">
 
             <div className="flex items-center justify-between mb-5">
@@ -671,21 +675,21 @@ export default function ZainPage() {
                 value={form.name}
                 onChange={e => setForm({ ...form, name: e.target.value })}
                 data-testid="zain-checkout-name"
-                className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#1D3557]"
+                className="w-full border border-gray-200 rounded-xl px-4 py-3 text-base focus:outline-none focus:ring-2 focus:ring-[#1D3557]"
               />
               <input
                 type="email"   placeholder="Email address"
                 value={form.email}
                 onChange={e => setForm({ ...form, email: e.target.value })}
                 data-testid="zain-checkout-email"
-                className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#1D3557]"
+                className="w-full border border-gray-200 rounded-xl px-4 py-3 text-base focus:outline-none focus:ring-2 focus:ring-[#1D3557]"
               />
               <input
                 type="tel"     placeholder="Phone number"
                 value={form.phone}
                 onChange={e => setForm({ ...form, phone: e.target.value })}
                 data-testid="zain-checkout-phone"
-                className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#1D3557]"
+                className="w-full border border-gray-200 rounded-xl px-4 py-3 text-base focus:outline-none focus:ring-2 focus:ring-[#1D3557]"
               />
             </div>
 

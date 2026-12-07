@@ -247,6 +247,7 @@ export default function PricingSection() {
             toast.success('Payment successful! Setting up your account…');
             setShowCheckout(false);
             setCheckoutForm({ name: '', email: '', phone: '', referral_code: '' });
+            document.body.style.overflow = '';
             // Send the user to the auto-sign-in screen — it will fetch the
             // post-payment context and route them to signup, attach-password,
             // or login-existing depending on their account state.
@@ -264,9 +265,7 @@ export default function PricingSection() {
         modal: {
           ondismiss: () => {
             setIsProcessing(false);
-            // Only fire 'dismissed' if the payment neither succeeded nor failed.
-            // When payment.failed fires first, ondismiss also fires — we only
-            // want 'failed' in that case, not a second PaymentAbandoned event.
+            document.body.style.overflow = '';
             if (!_rzpPaymentSucceeded && !_rzpPaymentFailed) {
               trackMetaPixelPaymentAbandoned(_valueINR, _contentName, 'dismissed');
             }
@@ -280,8 +279,10 @@ export default function PricingSection() {
         trackMetaPixelPaymentAbandoned(_valueINR, _contentName, 'failed');
         toast.error(`Payment failed: ${response.error.description}`);
         setIsProcessing(false);
+        document.body.style.overflow = '';
       });
       setShowCheckout(false);
+      document.body.style.overflow = 'hidden';
       rzp.open();
     } catch (err) {
       const detail = err.response?.data?.detail || err.message || 'Unknown error';
@@ -484,13 +485,13 @@ export default function PricingSection() {
 
       {/* Checkout Dialog */}
       <Dialog open={showCheckout} onOpenChange={handleCheckoutClose}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
+        <DialogContent className="max-w-md max-h-[90dvh] flex flex-col p-0 overflow-hidden">
+          <DialogHeader className="px-6 pt-6 pb-2 shrink-0">
             <DialogTitle className="text-xl font-bold text-[#1D3557]" style={{ fontFamily: 'Fredoka' }}>
               Complete Your Purchase
             </DialogTitle>
           </DialogHeader>
-          <div className="space-y-4">
+          <div className="overflow-y-auto flex-1 px-6 pb-6 space-y-4">
             <div className="bg-[#E0FBFC] rounded-xl p-4 text-sm">
               <div className="flex justify-between mb-1">
                 <span className="text-[#3D5A80]">{planMeta[selectedPlanType].label}</span>
@@ -510,6 +511,7 @@ export default function PricingSection() {
                 autoComplete="name"
                 value={checkoutForm.name}
                 onChange={(e) => setCheckoutForm(prev => ({ ...prev, name: e.target.value }))}
+                className="text-base"
               />
             </div>
             <div>
@@ -521,6 +523,7 @@ export default function PricingSection() {
                 autoComplete="email"
                 value={checkoutForm.email}
                 onChange={(e) => setCheckoutForm(prev => ({ ...prev, email: e.target.value }))}
+                className="text-base"
               />
             </div>
             <div>
@@ -532,6 +535,7 @@ export default function PricingSection() {
                 autoComplete="tel"
                 value={checkoutForm.phone}
                 onChange={(e) => setCheckoutForm(prev => ({ ...prev, phone: e.target.value }))}
+                className="text-base"
               />
             </div>
             <div>
@@ -553,6 +557,7 @@ export default function PricingSection() {
                     autoFocus
                     value={checkoutForm.referral_code}
                     onChange={(e) => setCheckoutForm(prev => ({ ...prev, referral_code: e.target.value }))}
+                    className="text-base"
                   />
                 </div>
               )}
