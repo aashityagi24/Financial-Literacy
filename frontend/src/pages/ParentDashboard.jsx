@@ -1244,7 +1244,7 @@ export default function ParentDashboard({ user }) {
                       Quick Add
                     </button>
                   </DialogTrigger>
-                  <DialogContent className="bg-white border-3 border-[#1D3557] rounded-3xl">
+                  <DialogContent className="bg-white border-3 border-[#1D3557] rounded-3xl max-h-[90dvh] overflow-y-auto">
                     <DialogHeader>
                       <DialogTitle className="text-xl font-bold text-[#1D3557]" style={{ fontFamily: 'Fredoka' }}>
                         {rpForm.category === 'reward' ? '🌟 Give Reward' : rpForm.category === 'penalty' ? '⚠️ Apply Penalty' : '📋 Create Chore'}
@@ -1425,10 +1425,10 @@ export default function ParentDashboard({ user }) {
               </div>
               
               {/* Tabs */}
-              <div className="flex gap-2 mb-4">
+              <div className="flex gap-2 mb-4 overflow-x-auto pb-1 -mx-1 px-1 scrollbar-none">
                 <button
                   onClick={() => setActiveRPTab('chores')}
-                  className={`px-4 py-2 rounded-xl font-bold transition-colors ${
+                  className={`px-3 py-2 rounded-xl font-bold transition-colors whitespace-nowrap shrink-0 text-sm ${
                     activeRPTab === 'chores' 
                       ? 'bg-[#3D5A80] text-white' 
                       : 'bg-gray-100 text-[#3D5A80] hover:bg-gray-200'
@@ -1438,7 +1438,7 @@ export default function ParentDashboard({ user }) {
                 </button>
                 <button
                   onClick={() => setActiveRPTab('rewards')}
-                  className={`px-4 py-2 rounded-xl font-bold transition-colors ${
+                  className={`px-3 py-2 rounded-xl font-bold transition-colors whitespace-nowrap shrink-0 text-sm ${
                     activeRPTab === 'rewards' 
                       ? 'bg-[#06D6A0] text-white' 
                       : 'bg-gray-100 text-[#3D5A80] hover:bg-gray-200'
@@ -1448,7 +1448,7 @@ export default function ParentDashboard({ user }) {
                 </button>
                 <button
                   onClick={() => setActiveRPTab('penalties')}
-                  className={`px-4 py-2 rounded-xl font-bold transition-colors ${
+                  className={`px-3 py-2 rounded-xl font-bold transition-colors whitespace-nowrap shrink-0 text-sm ${
                     activeRPTab === 'penalties' 
                       ? 'bg-[#EE6C4D] text-white' 
                       : 'bg-gray-100 text-[#3D5A80] hover:bg-gray-200'
@@ -1458,7 +1458,7 @@ export default function ParentDashboard({ user }) {
                 </button>
                 <button
                   onClick={() => setActiveRPTab('history')}
-                  className={`px-4 py-2 rounded-xl font-bold transition-colors ${
+                  className={`px-3 py-2 rounded-xl font-bold transition-colors whitespace-nowrap shrink-0 text-sm ${
                     activeRPTab === 'history' 
                       ? 'bg-[#9B5DE5] text-white' 
                       : 'bg-gray-100 text-[#3D5A80] hover:bg-gray-200'
@@ -1684,7 +1684,7 @@ export default function ParentDashboard({ user }) {
                     Send Money
                   </button>
                 </DialogTrigger>
-                <DialogContent className="bg-white border-3 border-[#1D3557] rounded-3xl">
+                <DialogContent className="bg-white border-3 border-[#1D3557] rounded-3xl max-h-[90dvh] overflow-y-auto">
                   <DialogHeader>
                     <DialogTitle className="text-xl font-bold text-[#1D3557]" style={{ fontFamily: 'Fredoka' }}>
                       {sendMoneyTab === 'gift' ? '🎁 Give Money' : '📅 Set Up Allowance'}
@@ -1999,7 +1999,7 @@ export default function ParentDashboard({ user }) {
               
               {/* Approve Payday Job Dialog */}
               <Dialog open={!!showApproveJob} onOpenChange={(open) => { if (!open) setShowApproveJob(null); }}>
-                <DialogContent className="bg-white border-3 border-[#1D3557] rounded-3xl">
+                <DialogContent className="bg-white border-3 border-[#1D3557] rounded-3xl max-h-[90dvh] overflow-y-auto">
                   <DialogHeader>
                     <DialogTitle className="text-xl font-bold text-[#1D3557]" style={{ fontFamily: 'Fredoka' }}>
                       Set Payment for &quot;{showApproveJob?.activity}&quot;
@@ -2863,7 +2863,7 @@ export default function ParentDashboard({ user }) {
 
         {/* Give Money Dialog */}
         <Dialog open={showGiveMoney} onOpenChange={setShowGiveMoney}>
-          <DialogContent className="bg-white border-3 border-[#1D3557] rounded-3xl">
+          <DialogContent className="bg-white border-3 border-[#1D3557] rounded-3xl max-h-[90dvh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle className="text-xl font-bold text-[#1D3557]" style={{ fontFamily: 'Fredoka' }}>Give Money</DialogTitle>
             </DialogHeader>
@@ -2894,7 +2894,7 @@ export default function ParentDashboard({ user }) {
 
         {/* Create Chore Dialog */}
         <Dialog open={showCreateChore} onOpenChange={setShowCreateChore}>
-          <DialogContent className="bg-white border-3 border-[#1D3557] rounded-3xl">
+          <DialogContent className="bg-white border-3 border-[#1D3557] rounded-3xl max-h-[90dvh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle className="text-xl font-bold text-[#1D3557]" style={{ fontFamily: 'Fredoka' }}>Create Chore</DialogTitle>
             </DialogHeader>
@@ -2967,7 +2967,7 @@ export default function ParentDashboard({ user }) {
 
         {/* Allowance Dialog */}
         <Dialog open={showAllowance} onOpenChange={setShowAllowance}>
-          <DialogContent className="bg-white border-3 border-[#1D3557] rounded-3xl">
+          <DialogContent className="bg-white border-3 border-[#1D3557] rounded-3xl max-h-[90dvh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle className="text-xl font-bold text-[#1D3557]" style={{ fontFamily: 'Fredoka' }}>Set Up Allowance</DialogTitle>
             </DialogHeader>
@@ -3005,7 +3005,7 @@ export default function ParentDashboard({ user }) {
 
         {/* Savings Goal Dialog */}
         <Dialog open={showSavingsGoal} onOpenChange={setShowSavingsGoal}>
-          <DialogContent className="bg-white border-3 border-[#1D3557] rounded-3xl">
+          <DialogContent className="bg-white border-3 border-[#1D3557] rounded-3xl max-h-[90dvh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle className="text-xl font-bold text-[#1D3557]" style={{ fontFamily: 'Fredoka' }}>Create Savings Goal</DialogTitle>
             </DialogHeader>

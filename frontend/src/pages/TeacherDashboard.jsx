@@ -571,18 +571,18 @@ export default function TeacherDashboard({ user }) {
     <div className="min-h-screen bg-[#E0FBFC]" data-testid="teacher-dashboard">
       {/* Header */}
       <header className="bg-[#EE6C4D] border-b-3 border-[#1D3557]">
-        <div className="container mx-auto px-4 py-4">
+        <div className="container mx-auto px-4 py-2 sm:py-4">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 bg-white rounded-xl border-3 border-[#1D3557] flex items-center justify-center">
-                <GraduationCap className="w-6 h-6 text-[#EE6C4D]" />
+            <div className="flex items-center gap-2 sm:gap-3">
+              <div className="w-8 h-8 sm:w-10 sm:h-10 bg-white rounded-xl border-3 border-[#1D3557] flex items-center justify-center shrink-0">
+                <GraduationCap className="w-5 h-5 sm:w-6 sm:h-6 text-[#EE6C4D]" />
               </div>
-              <h1 className="text-2xl font-bold text-white" style={{ fontFamily: 'Fredoka' }}>Teacher Dashboard</h1>
+              <h1 className="text-lg sm:text-2xl font-bold text-white" style={{ fontFamily: 'Fredoka' }}>Teacher Dashboard</h1>
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2">
               <button
                 onClick={() => navigate('/profile')}
-                className="flex items-center gap-2 px-3 py-2 bg-white/20 rounded-xl hover:bg-white/30 transition-colors"
+                className="hidden sm:flex items-center gap-2 px-3 py-2 bg-white/20 rounded-xl hover:bg-white/30 transition-colors"
                 data-testid="teacher-profile-link"
                 title="My Profile"
               >
@@ -591,6 +591,14 @@ export default function TeacherDashboard({ user }) {
                   {user?.name || 'Teacher'}
                   {user?.school_name && <span className="text-white/80"> • {user.school_name}</span>}
                 </span>
+              </button>
+              <button
+                onClick={() => navigate('/profile')}
+                className="sm:hidden p-2 rounded-xl bg-white/20 hover:bg-white/30 transition-colors"
+                data-testid="teacher-profile-link-mobile"
+                title="My Profile"
+              >
+                <User className="w-5 h-5 text-white" />
               </button>
               <button
                 onClick={handleLogout}
@@ -743,20 +751,21 @@ export default function TeacherDashboard({ user }) {
                 </div>
                 
                 {/* Action Buttons */}
-                <div className="flex gap-3 mb-6">
+                <div className="grid grid-cols-3 gap-2 sm:gap-3 mb-6">
                   <Dialog open={showReward} onOpenChange={setShowReward}>
                     <DialogTrigger asChild>
-                      <button className="btn-secondary flex-1 py-3 flex items-center justify-center gap-2">
-                        <Gift className="w-5 h-5" /> Reward / Penalty
+                      <button className="btn-secondary flex-1 py-3 flex items-center justify-center gap-1 sm:gap-2 text-sm sm:text-base">
+                        <Gift className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
+                        <span className="whitespace-nowrap">Reward</span>
                       </button>
                     </DialogTrigger>
-                    <DialogContent className="bg-white border-3 border-[#1D3557] rounded-3xl">
-                      <DialogHeader>
+                    <DialogContent className="bg-white border-3 border-[#1D3557] rounded-3xl max-h-[90dvh] flex flex-col p-0 overflow-hidden">
+                      <DialogHeader className="px-6 pt-6 pb-2 shrink-0">
                         <DialogTitle className="text-xl font-bold text-[#1D3557]" style={{ fontFamily: 'Fredoka' }}>
                           {rewardForm.category === 'reward' ? '🌟 Give Reward' : '⚠️ Apply Penalty'}
                         </DialogTitle>
                       </DialogHeader>
-                      <div className="space-y-4 mt-4">
+                      <div className="space-y-4 mt-4 overflow-y-auto px-6 pb-6">
                         {/* Category Toggle */}
                         <div className="flex gap-2">
                           <button
@@ -848,8 +857,8 @@ export default function TeacherDashboard({ user }) {
                     }
                   }}>
                     <DialogTrigger asChild>
-                      <button className="btn-secondary flex-1 py-3 flex items-center justify-center gap-2" data-testid="create-quest-btn">
-                        <Target className="w-5 h-5" /> Create Quest
+                      <button className="btn-secondary flex-1 py-3 flex items-center justify-center gap-1 sm:gap-2 text-sm sm:text-base" data-testid="create-quest-btn">
+                        <Target className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" /> <span className="whitespace-nowrap">Quest</span>
                       </button>
                     </DialogTrigger>
                     <DialogContent className="bg-white border-3 border-[#1D3557] rounded-3xl max-w-2xl max-h-[85vh] overflow-y-auto">
@@ -1175,11 +1184,11 @@ export default function TeacherDashboard({ user }) {
                   
                   <Dialog open={showAnnouncement} onOpenChange={setShowAnnouncement}>
                     <DialogTrigger asChild>
-                      <button className="btn-secondary flex-1 py-3 flex items-center justify-center gap-2">
-                        <Megaphone className="w-5 h-5" /> Announce
+                      <button className="btn-secondary flex-1 py-3 flex items-center justify-center gap-1 sm:gap-2 text-sm sm:text-base">
+                        <Megaphone className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" /> <span className="whitespace-nowrap">Announce</span>
                       </button>
                     </DialogTrigger>
-                    <DialogContent className="bg-white border-3 border-[#1D3557] rounded-3xl">
+                    <DialogContent className="bg-white border-3 border-[#1D3557] rounded-3xl max-h-[90dvh] overflow-y-auto">
                       <DialogHeader>
                         <DialogTitle className="text-xl font-bold text-[#1D3557]" style={{ fontFamily: 'Fredoka' }}>Post Announcement</DialogTitle>
                       </DialogHeader>
@@ -1189,13 +1198,13 @@ export default function TeacherDashboard({ user }) {
                           placeholder="Announcement Title" 
                           value={announcementForm.title} 
                           onChange={(e) => setAnnouncementForm({...announcementForm, title: e.target.value})}
-                          className="border-3 border-[#1D3557]"
+                          className="border-3 border-[#1D3557] text-base"
                         />
                         <Textarea 
                           placeholder="Message" 
                           value={announcementForm.message} 
                           onChange={(e) => setAnnouncementForm({...announcementForm, message: e.target.value})}
-                          className="border-3 border-[#1D3557]"
+                          className="border-3 border-[#1D3557] text-base"
                           rows={4}
                         />
                         <button onClick={handlePostAnnouncement} className="btn-primary w-full py-3">Post Announcement</button>

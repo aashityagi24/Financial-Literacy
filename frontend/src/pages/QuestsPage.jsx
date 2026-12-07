@@ -451,12 +451,12 @@ export default function QuestsPage({ user }) {
             {/* Sort Toggle */}
             <button
               onClick={() => setSortBy(sortBy === 'due_date' ? 'reward' : 'due_date')}
-              className="flex items-center gap-2 px-3 py-2 bg-[#E0FBFC] rounded-xl border-2 border-[#1D3557] hover:bg-[#98C1D9]"
+              className="flex items-center gap-1 px-3 py-2 bg-[#E0FBFC] rounded-xl border-2 border-[#1D3557] hover:bg-[#98C1D9] whitespace-nowrap"
               data-testid="sort-toggle"
             >
-              <ArrowUpDown className="w-4 h-4 text-[#1D3557]" />
+              <ArrowUpDown className="w-4 h-4 text-[#1D3557] shrink-0" />
               <span className="text-sm font-bold text-[#1D3557]">
-                {sortBy === 'due_date' ? 'By Due Date' : 'By Reward'}
+                {sortBy === 'due_date' ? 'Due Date' : 'Reward'}
               </span>
             </button>
           </div>

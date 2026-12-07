@@ -104,6 +104,15 @@ code {
   background: var(--primary-foreground);
 }
 
+/* Hide scrollbar for horizontal scroll strips (tab bars) */
+.scrollbar-none {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+
 /* Card, button, panel and input component classes are wrapped in
    @layer components so Tailwind emits them BEFORE the utilities layer
    in the concatenated production build. Without this, source order in
