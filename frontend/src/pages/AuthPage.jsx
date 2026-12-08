@@ -58,13 +58,18 @@ export default function AuthPage() {
       const isEmail = identifier.includes('@');
 
       if (isEmail && identifier.toLowerCase() === 'admin@learnersplanet.com') {
-        await axios.post(
+        const adminResp = await axios.post(
           `${BACKEND_URL}/api/auth/admin-login`,
           { email: identifier, password },
           { withCredentials: true }
         );
+        const adminToken = adminResp.data?.session_token;
+        if (adminToken) {
+          localStorage.setItem('session_token', adminToken);
+          axios.defaults.headers.common['Authorization'] = `Bearer ${adminToken}`;
+        }
         toast.success('Welcome back, Admin!');
-        navigate('/admin');
+        navigate('/admin', { state: { user: adminResp.data?.user } });
         return;
       }
 
@@ -76,8 +81,13 @@ export default function AuthPage() {
             { username: identifier, password },
             { withCredentials: true }
           );
+          const { session_token: schoolToken, school } = response.data;
+          if (schoolToken) {
+            localStorage.setItem('session_token', schoolToken);
+            axios.defaults.headers.common['Authorization'] = `Bearer ${schoolToken}`;
+          }
           toast.success('School login successful!');
-          navigate('/school-dashboard', { state: { school: response.data.school } });
+          navigate('/school-dashboard', { state: { school } });
           return;
         } catch (schoolError) {
           // Not a school username — fall through to unified login
@@ -90,14 +100,19 @@ export default function AuthPage() {
         { withCredentials: true }
       );
 
-      const user = response.data.user;
+      const { user, session_token } = response.data;
+
+      // Store session in localStorage so ProtectedRoute never has to rely on cookies alone
+      localStorage.setItem('session_token', session_token);
+      axios.defaults.headers.common['Authorization'] = `Bearer ${session_token}`;
+
       toast.success(`Welcome back, ${user.name}!`);
 
-      if (user.role === 'admin') navigate('/admin');
-      else if (user.role === 'school') navigate('/school-dashboard');
-      else if (user.role === 'teacher') navigate('/teacher-dashboard');
-      else if (user.role === 'parent') navigate('/parent-dashboard');
-      else navigate('/dashboard');
+      if (user.role === 'admin') navigate('/admin', { state: { user } });
+      else if (user.role === 'school') navigate('/school-dashboard', { state: { school: response.data.school } });
+      else if (user.role === 'teacher') navigate('/teacher-dashboard', { state: { user } });
+      else if (user.role === 'parent') navigate('/parent-dashboard', { state: { user } });
+      else navigate('/dashboard', { state: { user } });
 
     } catch (error) {
       const status = error.response?.status;

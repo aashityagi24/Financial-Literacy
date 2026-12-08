@@ -55,8 +55,8 @@ export default function CompleteSignupPage() {
     localStorage.setItem('session_token', session_token);
     axios.defaults.headers.common['Authorization'] = `Bearer ${session_token}`;
     toast.success(`Welcome, ${user?.name || 'friend'}! 🎉`);
-    // Small delay so the toast is visible before the route swap
-    setTimeout(() => navigate('/parent-dashboard'), 600);
+    // Pass user via state so ProtectedRoute never needs to re-check auth
+    setTimeout(() => navigate('/parent-dashboard', { state: { user } }), 600);
   };
 
   const submit = async () => {

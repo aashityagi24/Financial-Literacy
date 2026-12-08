@@ -32,9 +32,15 @@ export default function SchoolLogin() {
         { username, password },
         { withCredentials: true }
       );
-      
+
+      const { session_token, school } = response.data;
+      if (session_token) {
+        localStorage.setItem('session_token', session_token);
+        axios.defaults.headers.common['Authorization'] = `Bearer ${session_token}`;
+      }
+
       toast.success('Login successful!');
-      navigate('/school-dashboard', { state: { school: response.data.school } });
+      navigate('/school-dashboard', { state: { school } });
     } catch (error) {
       toast.error(error.response?.data?.detail || 'Invalid credentials');
     } finally {
