@@ -107,10 +107,10 @@ export default function Dashboard({ user, setUser }) {
   const fetchDashboardData = async () => {
     try {
       const [walletRes, questsRes, badgesRes, goalsRes, jobsRes, calendarAccessRes] = await Promise.all([
-        axios.get(`${API}/wallet`),
-        axios.get(`${API}/child/quests-new`),
-        axios.get(`${API}/badges`),
-        axios.get(`${API}/child/savings-goals`),
+        axios.get(`${API}/wallet`).catch(e => { if (e.response?.status !== 401) return { data: null }; throw e; }),
+        axios.get(`${API}/child/quests-new`).catch(e => { if (e.response?.status !== 401) return { data: [] }; throw e; }),
+        axios.get(`${API}/badges`).catch(() => ({ data: [] })),
+        axios.get(`${API}/child/savings-goals`).catch(() => ({ data: [] })),
         axios.get(`${API}/child/jobs`).catch(() => ({ data: { family_jobs: [], payday_jobs: [] } })),
         axios.get(`${API}/live-classes/access`).catch(() => ({ data: { has_access: false } }))
       ]);

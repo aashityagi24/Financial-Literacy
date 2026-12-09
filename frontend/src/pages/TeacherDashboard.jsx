@@ -142,7 +142,7 @@ export default function TeacherDashboard({ user }) {
   const fetchDashboard = async () => {
     try {
       const [dashRes, questsRes] = await Promise.all([
-        axios.get(`${API}/teacher/dashboard`),
+        axios.get(`${API}/teacher/dashboard`).catch(e => { if (e.response?.status !== 401) return { data: null }; throw e; }),
         axios.get(`${API}/teacher/quests?archived=${showArchivedQuests}`).catch(() => ({ data: [] }))
       ]);
       setDashboard(dashRes.data);

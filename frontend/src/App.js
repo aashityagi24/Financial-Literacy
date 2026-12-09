@@ -173,6 +173,12 @@ export const ProtectedRoute = ({ children }) => {
         setUser(response.data);
         setIsAuthenticated(true);
         hasChecked.current = true;
+
+        // Restore axios default auth header so ALL subsequent calls use it
+        // (axios.defaults are wiped on every page refresh)
+        if (storedToken) {
+          axios.defaults.headers.common['Authorization'] = `Bearer ${storedToken}`;
+        }
         
         // If user has no role, redirect to role selection
         if (!response.data.role && location.pathname !== '/role-selection') {

@@ -186,11 +186,11 @@ export default function ParentDashboard({ user }) {
   const fetchData = async () => {
     try {
       const [dashRes, choresRes, rpRes, allowRes, goalsRes, choreReqRes, purchasesRes, lendingReqRes, jobsRes, guideRes] = await Promise.all([
-        axios.get(`${API}/parent/dashboard`),
+        axios.get(`${API}/parent/dashboard`).catch(e => { if (e.response?.status !== 401) return { data: null }; throw e; }),
         axios.get(`${API}/parent/chores-new`).catch(() => ({ data: [] })),
         axios.get(`${API}/parent/reward-penalty`).catch(() => ({ data: [] })),
-        axios.get(`${API}/parent/allowances`),
-        axios.get(`${API}/parent/savings-goals`),
+        axios.get(`${API}/parent/allowances`).catch(() => ({ data: [] })),
+        axios.get(`${API}/parent/savings-goals`).catch(() => ({ data: [] })),
         axios.get(`${API}/parent/chore-requests`).catch(() => ({ data: [] })),
         axios.get(`${API}/parent/children-purchases`).catch(() => ({ data: [] })),
         axios.get(`${API}/lending/requests/received`).catch(() => ({ data: [] })),
