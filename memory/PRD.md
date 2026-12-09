@@ -155,6 +155,7 @@ A gamified financial literacy learning application for children (K-5) with disti
 - Subscriptions (`db.subscriptions`): base plans (`single_parent`/`two_parents`/`admin_granted`, duration-based, keyed by `parent_emails`) and standalone Money Masters batch subscriptions (`plan_type='money_masters'`, keyed by `child_user_ids` + `parent_emails`, `end_date` = the batch's own end date). Razorpay create-order/verify-payment shared across both.
 - Money Masters batches (`db.money_masters_batches`): admin-managed, per-grade, dated, priced cohorts — buying one includes that batch's live classes and curriculum content, no base plan required.
 - Live Classes (`db.live_classes`): admin-managed dated sessions, grade-range + curriculum scoped, visible to child/parent only.
+- **Admin Password Reset (Dec 9, 2026)**: Admin can reset any user's password from the Users tab. Key icon button opens a dialog with New Password + Confirm Password fields (show/hide toggle). Backend endpoint `PUT /api/admin/users/{user_id}/reset-password` hashes with SHA-256 (matching existing convention) and invalidates all active sessions for that user so they must re-login with the new password. Non-admin calls are rejected 403.
 - See `CHANGELOG.md` for the full chronological implementation log and `ROADMAP.md` for the prioritized backlog.
 
 ## Performance Architecture (Oct–Nov 2026)

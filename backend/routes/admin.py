@@ -528,6 +528,34 @@ async def bulk_delete_enquiries(request: Request):
     return {"message": f"Deleted {result.deleted_count} enquiries"}
 
 
+@router.put("/users/{user_id}/reset-password")
+async def admin_reset_password(user_id: str, request: Request):
+    """Admin resets a user's password directly — no old password needed."""
+    from services.auth import require_admin
+    import hashlib
+    db = get_db()
+    await require_admin(request)
+
+    body = await request.json()
+    new_password = (body.get("new_password") or "").strip()
+    if len(new_password) < 6:
+        raise HTTPException(status_code=400, detail="Password must be at least 6 characters")
+
+    user = await db.users.find_one({"user_id": user_id})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    new_hash = hashlib.sha256(new_password.encode()).hexdigest()
+    await db.users.update_one(
+        {"user_id": user_id},
+        {"$set": {"password_hash": new_hash, "updated_at": datetime.now(timezone.utc).isoformat()}}
+    )
+    # Invalidate all existing sessions so user must log in with the new password
+    await db.user_sessions.delete_many({"user_id": user_id})
+
+    return {"success": True, "message": f"Password reset for {user.get('name', user_id)}"}
+
+
 @router.delete("/users/{user_id}")
 async def delete_user(user_id: str, request: Request):
     """Delete a user and all related data completely"""

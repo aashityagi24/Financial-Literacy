@@ -7,7 +7,7 @@ import { uploadFile } from '@/utils/chunkedUpload';
 import NotificationCenter from '@/components/NotificationCenter';
 import { 
   Shield, ChevronLeft, ChevronRight, Users, BookOpen, BarChart3,
-  Trash2, Edit2, Library, Store, TrendingUp, LogOut, User, Target, Plus, School, Video, BookMarked, Eye, EyeOff, CreditCard, Clock, Phone, Calendar as CalendarIcon, Filter, X, Download, Rocket
+  Trash2, Edit2, Library, Store, TrendingUp, LogOut, User, Target, Plus, School, Video, BookMarked, Eye, EyeOff, CreditCard, Clock, Phone, Calendar as CalendarIcon, Filter, X, Download, Rocket, KeyRound
 } from 'lucide-react';
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -77,6 +77,8 @@ export default function AdminPage({ user }) {
   
   // Subscription management state
   const [subDialog, setSubDialog] = useState({ open: false, userId: null, userName: '', currentStatus: '' });
+  const [resetPwDialog, setResetPwDialog] = useState({ open: false, userId: null, userName: '' });
+  const [resetPwForm, setResetPwForm] = useState({ password: '', confirm: '', show: false });
   const [subDuration, setSubDuration] = useState('1_month');
   
   // Multi-select state
@@ -220,6 +222,27 @@ export default function AdminPage({ user }) {
     return true;
   });
   
+  const handleResetPassword = async () => {
+    if (resetPwForm.password.length < 6) {
+      toast.error('Password must be at least 6 characters');
+      return;
+    }
+    if (resetPwForm.password !== resetPwForm.confirm) {
+      toast.error('Passwords do not match');
+      return;
+    }
+    try {
+      await axios.put(`${API}/admin/users/${resetPwDialog.userId}/reset-password`, {
+        new_password: resetPwForm.password
+      });
+      toast.success(`Password reset for ${resetPwDialog.userName}. They must log in again.`);
+      setResetPwDialog({ open: false, userId: null, userName: '' });
+      setResetPwForm({ password: '', confirm: '', show: false });
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Failed to reset password');
+    }
+  };
+
   const handleDeleteUser = async (userId, userName) => {
     if (!confirm(`Are you sure you want to delete ${userName}? This will delete ALL their data permanently.`)) {
       return;
@@ -1475,14 +1498,27 @@ export default function AdminPage({ user }) {
                         </button>
                       </td>
                       <td className="py-3 px-4">
-                        <button
-                          onClick={() => handleDeleteUser(u.user_id, u.name)}
-                          className="p-2 text-red-500 hover:bg-red-50 rounded-lg transition-colors"
-                          title="Delete user"
-                          disabled={u.user_id === user?.user_id}
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
+                        <div className="flex items-center gap-1">
+                          <button
+                            onClick={() => {
+                              setResetPwDialog({ open: true, userId: u.user_id, userName: u.name });
+                              setResetPwForm({ password: '', confirm: '', show: false });
+                            }}
+                            className="p-2 text-blue-500 hover:bg-blue-50 rounded-lg transition-colors"
+                            title="Reset password"
+                            data-testid={`reset-password-btn-${u.user_id}`}
+                          >
+                            <KeyRound className="w-4 h-4" />
+                          </button>
+                          <button
+                            onClick={() => handleDeleteUser(u.user_id, u.name)}
+                            className="p-2 text-red-500 hover:bg-red-50 rounded-lg transition-colors"
+                            title="Delete user"
+                            disabled={u.user_id === user?.user_id}
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -2103,6 +2139,75 @@ export default function AdminPage({ user }) {
           </div>
         )}
       </main>
+
+      {/* Reset Password Dialog */}
+      <Dialog open={resetPwDialog.open} onOpenChange={(open) => !open && setResetPwDialog({ ...resetPwDialog, open: false })}>
+        <DialogContent className="max-w-md max-h-[90dvh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <KeyRound className="w-5 h-5 text-blue-500" />
+              Reset Password
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 mt-2">
+            <p className="text-sm text-gray-600">
+              Setting a new password for <span className="font-semibold text-gray-900">{resetPwDialog.userName}</span>.
+              Their current session will be ended and they must log in again.
+            </p>
+            <div>
+              <label className="text-sm font-medium text-gray-700 mb-1 block">New Password</label>
+              <div className="relative">
+                <Input
+                  type={resetPwForm.show ? 'text' : 'password'}
+                  placeholder="Minimum 6 characters"
+                  value={resetPwForm.password}
+                  onChange={e => setResetPwForm(p => ({ ...p, password: e.target.value }))}
+                  className="text-base pr-10"
+                  data-testid="reset-pw-new-input"
+                />
+                <button
+                  type="button"
+                  onClick={() => setResetPwForm(p => ({ ...p, show: !p.show }))}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                >
+                  {resetPwForm.show ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+            </div>
+            <div>
+              <label className="text-sm font-medium text-gray-700 mb-1 block">Confirm Password</label>
+              <Input
+                type={resetPwForm.show ? 'text' : 'password'}
+                placeholder="Re-enter new password"
+                value={resetPwForm.confirm}
+                onChange={e => setResetPwForm(p => ({ ...p, confirm: e.target.value }))}
+                className="text-base"
+                data-testid="reset-pw-confirm-input"
+                onKeyDown={e => e.key === 'Enter' && handleResetPassword()}
+              />
+            </div>
+            {resetPwForm.password && resetPwForm.confirm && resetPwForm.password !== resetPwForm.confirm && (
+              <p className="text-xs text-red-500">Passwords do not match</p>
+            )}
+            <div className="flex gap-2 pt-1">
+              <Button
+                onClick={handleResetPassword}
+                className="flex-1 bg-blue-600 hover:bg-blue-700 text-white"
+                disabled={!resetPwForm.password || !resetPwForm.confirm}
+                data-testid="reset-pw-submit-btn"
+              >
+                Reset Password
+              </Button>
+              <Button
+                variant="outline"
+                onClick={() => setResetPwDialog({ open: false, userId: null, userName: '' })}
+              >
+                Cancel
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* Subscription Management Dialog */}
       <Dialog open={subDialog.open} onOpenChange={(open) => !open && setSubDialog({ ...subDialog, open: false })}>
