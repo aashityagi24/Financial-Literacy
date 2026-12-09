@@ -231,7 +231,7 @@ async def link_child_by_username(data: LinkChildByUsernameRequest, request: Requ
         "password_hash": password_hash,
     })
     if not child:
-        raise HTTPException(status_code=401, detail="Invalid username or password")
+        raise HTTPException(status_code=400, detail="Invalid username or password")
 
     if child.get("role") != "child":
         raise HTTPException(status_code=400, detail="That account is not a child account")

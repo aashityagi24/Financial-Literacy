@@ -1,0 +1,35 @@
+{
+  "summary": "Tested the parent create/link-child session fix. Backend returns 400 (not 401) for wrong child credentials. Frontend 401 interceptor excludes parent link-child routes. All 4 backend tests pass. UI confirmed: wrong child credentials show error toast but parent stays on dashboard (no logout). Correct credentials or already-linked also handled gracefully with appropriate toasts. Parent session remains valid throughout.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_parent_link_child_fix.py",
+    "/app/test_reports/pytest/parent_link_child_fix.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "isAuthAttempt regex in App.js line 122-123 correctly excludes /api/parent/(link-child-by-username|link-child) routes from triggering session expiry",
+    "backend link-child-by-username correctly returns HTTP 400 for wrong child credentials (not 401)",
+    "DialogContent components missing aria-describedby (console warnings) - minor accessibility issue, not blocking"
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_parent_link_child_fix.py"
+  ],
+  "success_rate": {
+    "backend": "100% (4/4 tests passed)",
+    "frontend": "100% - all flows verified: wrong credentials → error toast + parent stays, correct link → success/already-linked toast + parent stays"
+  },
+  "test_credentials": "wallet_demo_parent/testpass123, nudge_parent@test.com/testpass123, wallet_demo_child/testpass123",
+  "seed_data_creation": "None",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Session fix for parent link-child fully verified. Backend returns 400 for wrong child creds. Frontend interceptor excludes parent link routes. The nudge_parent's wallet_demo_child link already existed from a previous run - this is expected. The 'Create Child (no email)' backend API was tested and works (returns 200/201 or 400 if username taken). Frontend dialog for 'New (no email)' tab requires 3 inputs (name, username, password).",
+  "rca_of_the_issue": "Root cause: backend link-child-by-username returned HTTP 401 for wrong child credentials. This triggered the global Axios 401 response interceptor which treated it as a session expiry event, cleared localStorage session_token and redirected parent to /?session_expired=true. Fix 1: Changed endpoint to return HTTP 400 for invalid child credentials. Fix 2: Added parent link-child routes to isAuthAttempt exclusion list in the interceptor as defense-in-depth."
+}

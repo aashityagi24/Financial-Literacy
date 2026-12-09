@@ -115,7 +115,12 @@ axios.interceptors.response.use(
       // password) that the auth page handles itself — do NOT treat it as an
       // expired session or redirect away, or the user never sees the error.
       const reqUrl = error.config?.url || '';
-      const isAuthAttempt = /\/api\/auth\/(login|admin-login|school-login|signup|register)/.test(reqUrl);
+      // Also exclude any endpoint that verifies a *third-party* credential on
+      // behalf of the caller (e.g. linking a child by username+password).
+      // These can legitimately return 401 for bad child credentials without
+      // meaning the calling user's session is invalid.
+      const isAuthAttempt = /\/api\/auth\/(login|admin-login|school-login|signup|register)/.test(reqUrl)
+        || /\/api\/parent\/(link-child-by-username|link-child)/.test(reqUrl);
       if (isAuthAttempt) {
         return Promise.reject(error);
       }
