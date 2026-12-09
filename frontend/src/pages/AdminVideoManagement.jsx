@@ -272,7 +272,9 @@ export default function AdminVideoManagement({ user }) {
         [userType]: { ...prev[userType], poster: posterUrl }
       }));
       setSelectedPosterFiles(prev => ({ ...prev, [userType]: null }));
-      setPreviewPosterUrls(prev => ({ ...prev, [userType]: null }));
+      // Keep a cache-busted URL in previewPosterUrls so the browser doesn't
+      // serve the stale cached version of the old poster (same filename).
+      setPreviewPosterUrls(prev => ({ ...prev, [userType]: `${getAssetUrl(posterUrl)}?t=${Date.now()}` }));
       toast.success('Poster image uploaded successfully!');
     } finally {
       setUploadingPosterType(null);
