@@ -47,11 +47,14 @@ export default function ProfilePage({ user, setUser }) {
   
   const grades = [
     { value: '0', label: 'Starter' },
-    { value: '1', label: 'Level 1' },
-    { value: '2', label: 'Level 2' },
+    { value: '1', label: 'Grade 1' },
+    { value: '2', label: 'Grade 2' },
+    { value: '3', label: 'Grade 3' },
+    { value: '4', label: 'Grade 4' },
+    { value: '5', label: 'Grade 5' },
   ];
   
-  const gradeNames = ['Starter', 'Level 1', 'Level 2'];
+  const gradeNames = ['Starter', 'Grade 1', 'Grade 2', 'Grade 3', 'Grade 4', 'Grade 5'];
   
   useEffect(() => {
     if (user?.role === 'child') {
@@ -321,7 +324,7 @@ export default function ProfilePage({ user, setUser }) {
                 {gradeNames[user?.grade] || 'Not set'}
               </p>
               <p className="text-sm text-[#3D5A80]">
-                Content is personalized for your level
+                Content is personalized for your grade
               </p>
             </div>
           )}

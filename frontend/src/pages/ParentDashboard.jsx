@@ -39,7 +39,7 @@ import { MoneyBreakdownChart } from '@/components/MoneyBreakdownChart';
 // MoneyMastersPurchase import intentionally removed — its dashboard banner is
 // commented out below while the module is paused; restore both together.
 
-const gradeLabels = ['Starter', 'Level 1', 'Level 2', 'Level 3', 'Level 4', 'Level 5'];
+const gradeLabels = ['Starter', 'Grade 1', 'Grade 2', 'Grade 3', 'Grade 4', 'Grade 5'];
 
 // Friendly label for a pending "My Wallet" transaction so parents can trace what they owe.
 const PENDING_TYPE_LABELS = {
@@ -1064,7 +1064,7 @@ export default function ParentDashboard({ user }) {
                         />
                       </div>
                       <div>
-                        <label className="block text-sm font-medium text-[#1D3557] mb-1">Level</label>
+                        <label className="block text-sm font-medium text-[#1D3557] mb-1">Grade</label>
                         <select
                           value={newChildForm.grade}
                           onChange={(e) => setNewChildForm({ ...newChildForm, grade: parseInt(e.target.value) })}
@@ -1072,11 +1072,12 @@ export default function ParentDashboard({ user }) {
                           data-testid="parent-child-grade-select"
                         >
                           <option value={0}>Starter</option>
-                          <option value={1}>Level 1</option>
-                          <option value={2}>Level 2</option>
-                          <option value={3}>Level 3</option>
+                          <option value={1}>Grade 1</option>
+                          <option value={2}>Grade 2</option>
+                          <option value={3}>Grade 3</option>
+                          <option value={4}>Grade 4</option>
+                          <option value={5}>Grade 5</option>
                         </select>
-                        <p className="text-xs text-gray-500 mt-1">Financial Literacy content is currently live up to Level 3.</p>
                       </div>
 
                       {newChildCreds && (

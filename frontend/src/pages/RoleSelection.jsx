@@ -20,11 +20,11 @@ export default function RoleSelection({ user, setUser }) {
   
   const grades = [
     { value: 0, label: 'Starter', age: '5-6 years' },
-    { value: 1, label: 'Level 1', age: '6-7 years' },
-    { value: 2, label: 'Level 2', age: '7-8 years' },
-    { value: 3, label: 'Level 3', age: '8-9 years' },
-    { value: 4, label: 'Level 4', age: '9-10 years' },
-    { value: 5, label: 'Level 5', age: '10-11 years' },
+    { value: 1, label: 'Grade 1', age: '6-7 years' },
+    { value: 2, label: 'Grade 2', age: '7-8 years' },
+    { value: 3, label: 'Grade 3', age: '8-9 years' },
+    { value: 4, label: 'Grade 4', age: '9-10 years' },
+    { value: 5, label: 'Grade 5', age: '10-11 years' },
   ];
   
   const handleRoleSelect = (role) => {
