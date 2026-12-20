@@ -34,7 +34,28 @@ async def _is_username_taken(db, username: str) -> bool:
     return await db.users.find_one({"username": username}, {"_id": 1}) is not None
 
 
-async def resolve_username(db, supplied_username: str | None, name: str, email: str | None) -> str:
+def _name_parts(name: str) -> list[str]:
+    parts = [re.sub(r"[^a-z0-9]", "", w.lower()) for w in (name or "").split()]
+    return [w for w in parts if w]
+
+
+def name_based_username(name: str) -> str:
+    """'Aashi Bajrang Maheshwari' -> 'aashi_maheshwari' (first + last word)."""
+    parts = _name_parts(name)
+    if not parts:
+        return "user"
+    return parts[0] if len(parts) == 1 else f"{parts[0]}_{parts[-1]}"
+
+
+def name_based_password(name: str) -> str:
+    """'Aashi Bajrang Maheshwari' -> 'aashi@123' (first name + @123)."""
+    parts = _name_parts(name)
+    first = parts[0] if parts else "user"
+    pw = f"{first}@123"
+    return pw if len(pw) >= 6 else f"{first}@1234"
+
+
+async def resolve_username(db, supplied_username: str | None, name: str, email: str | None, prefer_name: bool = False) -> str:
     """Resolve a unique, validated username:
     1. If admin/parent supplied one — sanitise + ensure unique (raise if taken).
     2. Else derive from email prefix (if present) and uniquify with a suffix.
@@ -50,7 +71,10 @@ async def resolve_username(db, supplied_username: str | None, name: str, email: 
             raise ValueError(f"Username '{clean}' is already taken")
         return clean
 
-    base = _slugify(email.split("@")[0]) if email else _slugify(name) or "user"
+    if prefer_name:
+        base = name_based_username(name)
+    else:
+        base = _slugify(email.split("@")[0]) if email else _slugify(name) or "user"
     if not base or base in _RESERVED_USERNAMES:
         base = "kid"
     candidate = base
