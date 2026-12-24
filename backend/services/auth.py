@@ -19,6 +19,9 @@ def get_db():
         raise RuntimeError("Database not initialized. Call init_db() first.")
     return _db
 
+# Reachable before a school-issued password has been replaced
+PASSWORD_CHANGE_PATHS = {"/api/auth/me", "/api/auth/first-password", "/api/auth/change-password"}
+
 async def get_session_from_header(request: Request) -> Optional[str]:
     """Get session token from Authorization header"""
     auth_header = request.headers.get("Authorization")
@@ -52,6 +55,9 @@ async def get_current_user(request: Request) -> dict:
         expires_at = expires_at.replace(tzinfo=timezone.utc)
     if expires_at < datetime.now(timezone.utc):
         raise HTTPException(status_code=401, detail="Session expired")
+    
+    if session.get("password_change_required") and request.url.path not in PASSWORD_CHANGE_PATHS:
+        raise HTTPException(status_code=403, detail="Please choose your own password first")
     
     user = await db.users.find_one({"user_id": session["user_id"]}, {"_id": 0})
     if not user:

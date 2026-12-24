@@ -56,6 +56,18 @@ def name_based_password(name: str) -> str:
     return pw if len(pw) >= 6 else f"{first}@1234"
 
 
+def is_school_default_password(password_hash: str | None, name: str) -> bool:
+    defaults = (SCHOOL_DEFAULT_PASSWORD, name_based_password(name))
+    return password_hash in {hashlib.sha256(p.encode()).hexdigest() for p in defaults}
+
+
+def needs_password_change(user: dict, password_hash: str | None) -> bool:
+    """True while a school student/parent still has a password the school handed out."""
+    if not user.get("school_id") or user.get("role") not in ("child", "parent"):
+        return False
+    return bool(user.get("must_change_password")) or is_school_default_password(password_hash, user.get("name") or "")
+
+
 async def resolve_username(db, supplied_username: str | None, name: str, email: str | None, prefer_name: bool = False) -> str:
     """Resolve a unique, validated username:
     1. If admin/parent supplied one — sanitise + ensure unique (raise if taken).

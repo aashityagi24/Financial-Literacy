@@ -160,6 +160,9 @@ async def unified_login(login_data: UnifiedLoginRequest, response: Response):
         {"$set": {"last_login_at": datetime.now(timezone.utc).isoformat()}}
     )
     
+    from services.user_provisioning import needs_password_change
+    user["must_change_password"] = needs_password_change(user, password_hash)
+    
     # Create new session
     session_token = f"sess_{uuid.uuid4().hex}"
     expires_at = datetime.now(timezone.utc) + timedelta(days=7)
@@ -167,6 +170,7 @@ async def unified_login(login_data: UnifiedLoginRequest, response: Response):
     await db.user_sessions.insert_one({
         "user_id": user["user_id"],
         "session_token": session_token,
+        "password_change_required": user["must_change_password"],
         "expires_at": expires_at.isoformat(),
         "created_at": datetime.now(timezone.utc).isoformat()
     })
@@ -542,6 +546,9 @@ async def google_callback(request: Request, response: Response, code: str = None
         {"$set": {"last_login_at": datetime.now(timezone.utc).isoformat()}}
     )
     
+    from services.user_provisioning import needs_password_change
+    user["must_change_password"] = needs_password_change(user, user.get("password_hash"))
+    
     # Create new session
     session_token = f"sess_{uuid.uuid4().hex}"
     expires_at = datetime.now(timezone.utc) + timedelta(days=7)
@@ -549,6 +556,7 @@ async def google_callback(request: Request, response: Response, code: str = None
     await db.user_sessions.insert_one({
         "user_id": user["user_id"],
         "session_token": session_token,
+        "password_change_required": user["must_change_password"],
         "expires_at": expires_at.isoformat(),
         "created_at": datetime.now(timezone.utc).isoformat()
     })
@@ -692,6 +700,9 @@ async def create_session(request: Request, response: Response):
         {"$set": {"last_login_at": datetime.now(timezone.utc).isoformat()}}
     )
     
+    from services.user_provisioning import needs_password_change
+    user["must_change_password"] = needs_password_change(user, user.get("password_hash"))
+    
     # Create new session
     session_token = f"sess_{uuid.uuid4().hex}"
     expires_at = datetime.now(timezone.utc) + timedelta(days=7)
@@ -699,6 +710,7 @@ async def create_session(request: Request, response: Response):
     await db.user_sessions.insert_one({
         "user_id": user["user_id"],
         "session_token": session_token,
+        "password_change_required": user["must_change_password"],
         "expires_at": expires_at.isoformat(),
         "created_at": datetime.now(timezone.utc).isoformat()
     })
@@ -725,8 +737,10 @@ async def get_me(request: Request):
     # Expose whether the account has a password set (so the profile UI knows
     # whether to ask for the current password when changing it).
     if user and user.get("user_id"):
-        raw = await db.users.find_one({"user_id": user["user_id"]}, {"_id": 0, "password_hash": 1})
-        user["has_password"] = bool(raw and raw.get("password_hash"))
+        from services.user_provisioning import needs_password_change
+        password_hash = user.pop("password_hash", None)
+        user["has_password"] = bool(password_hash)
+        user["must_change_password"] = needs_password_change(user, password_hash)
     
     # If teacher has school_id, fetch school name
     if user and user.get("role") == "teacher" and user.get("school_id"):
@@ -872,13 +886,45 @@ async def change_password(request: Request, body: ChangePasswordRequest):
         if current_hash != full_user["password_hash"]:
             raise HTTPException(status_code=400, detail="Current password is incorrect")
     
-    new_hash = hashlib.sha256(body.new_password.encode()).hexdigest()
-    await db.users.update_one(
-        {"user_id": user["user_id"]},
-        {"$set": {"password_hash": new_hash}}
-    )
+    await _save_own_password(db, full_user, body.new_password)
     
     return {"message": "Password updated successfully"}
+
+
+async def _save_own_password(db, user, new_password):
+    from services.user_provisioning import is_school_default_password
+    new_hash = hashlib.sha256(new_password.encode()).hexdigest()
+    if user.get("school_id") and is_school_default_password(new_hash, user.get("name") or ""):
+        raise HTTPException(status_code=400, detail="Please choose a password different from the one your school gave you")
+    await db.users.update_one(
+        {"user_id": user["user_id"]},
+        {"$set": {"password_hash": new_hash}, "$unset": {"must_change_password": ""}}
+    )
+    await db.user_sessions.update_many(
+        {"user_id": user["user_id"]}, {"$unset": {"password_change_required": ""}}
+    )
+
+
+class FirstPasswordRequest(BaseModel):
+    new_password: str
+
+
+@router.put("/first-password")
+async def set_first_password(request: Request, body: FirstPasswordRequest):
+    """Replace a school-issued password after signing in with it."""
+    from services.auth import get_current_user
+    from services.user_provisioning import needs_password_change
+    db = get_db()
+    user = await get_current_user(request)
+    current_hash = user.get("password_hash")
+    if not needs_password_change(user, current_hash):
+        raise HTTPException(status_code=400, detail="Your password has already been changed")
+    if len(body.new_password) < 6:
+        raise HTTPException(status_code=400, detail="Password must be at least 6 characters")
+    if hashlib.sha256(body.new_password.encode()).hexdigest() == current_hash:
+        raise HTTPException(status_code=400, detail="Please choose a password different from the one your school gave you")
+    await _save_own_password(db, user, body.new_password)
+    return {"message": "Password saved"}
 
 @router.put("/update-picture")
 async def update_picture(request: Request):

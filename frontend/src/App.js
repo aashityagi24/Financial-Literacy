@@ -5,6 +5,7 @@ import { BrowserRouter, Routes, Route, useLocation, useNavigate, Navigate } from
 import axios from "axios";
 import { Toaster } from "@/components/ui/sonner";
 import TrialBanner from "@/components/TrialBanner";
+import FirstPasswordGate from "@/components/FirstPasswordGate";
 import SubscriptionExpiredGate from "@/components/SubscriptionExpiredGate";
 
 // Landing page — loaded immediately (it IS the first screen every visitor sees)
@@ -218,21 +219,37 @@ export const ProtectedRoute = ({ children }) => {
     return null;
   }
   
+  const handleLogout = async () => {
+    try {
+      await axios.post(`${API}/auth/logout`);
+    } catch {
+      /* ignore logout errors */
+    }
+    setUser(null);
+    window.location.href = '/login';
+  };
+
+  if (user?.must_change_password) {
+    return (
+      <FirstPasswordGate
+        user={user}
+        onLogout={handleLogout}
+        onDone={() => {
+          const updated = { ...user, must_change_password: false, has_password: true };
+          setUser(updated);
+          navigate(location.pathname, { replace: true, state: { ...location.state, user: updated } });
+        }}
+      />
+    );
+  }
+  
   // Clone children with user prop and include OnboardingTour for child/parent
   return (
     <>
       <TrialBanner user={user} />
       <SubscriptionExpiredGate
         user={user}
-        onLogout={async () => {
-          try {
-            await axios.post(`${API}/auth/logout`);
-          } catch {
-            /* ignore logout errors */
-          }
-          setUser(null);
-          window.location.href = '/login';
-        }}
+        onLogout={handleLogout}
       />
       <OnboardingTour user={user} onComplete={() => setUser({...user, has_completed_onboarding: true})} />
       {children({ user, setUser })}

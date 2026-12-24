@@ -180,3 +180,42 @@ def test_non_latin_name(ctx):
     assert cred["password"] == "coinquest@123"
     r = requests.post(f"{API}/auth/login", json={"identifier": cred["login"], "password": cred["password"]}, timeout=30)
     assert r.status_code == 200, r.text
+
+
+def signin(identifier, password):
+    r = requests.post(f"{API}/auth/login", json={"identifier": identifier, "password": password}, timeout=30)
+    return r, {"Authorization": f"Bearer {r.json().get('session_token')}"}
+
+
+@pytest.mark.parametrize("role", ["student", "parent"])
+@pytest.mark.parametrize("custom", ["", "Given!77"])
+def test_first_login_password_change(ctx, role, custom):
+    _, school, _ = ctx
+    tag = f"{TAG}{role[0]}{len(custom)}"
+    res = upload(school, student_name=f"First {tag}", student_password=custom, parent_email=f"{tag}@qa.test")
+    cred = next(c for c in res["credentials"] if c["role"] == role)
+    r, h = signin(cred["login"], cred["password"])
+    assert r.status_code == 200 and r.json()["user"]["must_change_password"] is True
+    probe = f"{API}/wallet" if role == "student" else f"{API}/parent/dashboard"
+    blocked = requests.get(probe, headers=h, timeout=30)
+    assert blocked.status_code == 403 and "own password" in blocked.text
+    me = requests.get(f"{API}/auth/me", headers=h, timeout=30)
+    assert me.json()["must_change_password"] is True and "password_hash" not in me.json()
+
+    def change(pw):
+        return requests.put(f"{API}/auth/first-password", json={"new_password": pw}, headers=h, timeout=30)
+    for bad in ("abc", "coinquest@123", cred["password"]):
+        assert change(bad).status_code == 400
+    assert change("MyOwn#55").status_code == 200
+    assert change("Another#55").status_code == 400
+    assert requests.get(probe, headers=h, timeout=30).status_code == 200
+    assert signin(cred["login"], cred["password"])[0].status_code == 401
+    r, _ = signin(cred["login"], "MyOwn#55")
+    assert r.status_code == 200 and r.json()["user"]["must_change_password"] is False
+
+
+def test_teacher_not_prompted(ctx):
+    _, _, up = ctx
+    cred = next(c for c in up["credentials"] if c["role"] == "teacher")
+    r, _ = signin(cred["login"], cred["password"])
+    assert r.status_code == 200 and r.json()["user"]["must_change_password"] is False

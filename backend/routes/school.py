@@ -1063,7 +1063,8 @@ async def school_upload_students(request: Request):
                 "streak_count": 0,
                 "balance": 100.0,
                 "created_at": datetime.now(timezone.utc).isoformat(),
-                "created_by_school": True
+                "created_by_school": True,
+                "must_change_password": True,
             }
             await db.users.insert_one(user_doc)
             
@@ -1280,6 +1281,7 @@ async def school_upload_unified(request: Request):
             if not existing.get("password_hash"):
                 pw = SCHOOL_DEFAULT_PASSWORD if role == "parent" else auto_generate_password()
                 set_fields["password_hash"] = hash_pw(pw)
+                set_fields["must_change_password"] = role == "parent"
                 result["credentials"].append({"user_id": uid, "name": existing.get("name") or name, "role": role, "login": email, "password": pw})
             await db.users.update_one({"user_id": uid}, {"$set": set_fields})
         else:
@@ -1287,7 +1289,7 @@ async def school_upload_unified(request: Request):
             pw = SCHOOL_DEFAULT_PASSWORD if role == "parent" else auto_generate_password()
             await db.users.insert_one({
                 "user_id": uid, "email": email, "name": name or email, "role": role,
-                "school_id": school_id, "password_hash": hash_pw(pw),
+                "school_id": school_id, "password_hash": hash_pw(pw), "must_change_password": role == "parent",
                 "created_at": now_iso(), "created_by_school": True, "upload_batch_id": batch_id,
             })
             result["teachers_created" if role == "teacher" else "parents_created"] += 1
@@ -1388,6 +1390,7 @@ async def school_upload_unified(request: Request):
                 if not existing_student.get("password_hash"):
                     pw = spassword or SCHOOL_DEFAULT_PASSWORD
                     set_fields["password_hash"] = hash_pw(pw)
+                    set_fields["must_change_password"] = True
                     result["credentials"].append({
                         "user_id": student_id, "name": existing_student.get("name") or sname, "role": "student",
                         "login": existing_student.get("email") or existing_student.get("username"), "password": pw,
@@ -1406,7 +1409,7 @@ async def school_upload_unified(request: Request):
                 student_id = f"user_{uuid.uuid4().hex[:12]}"
                 await db.users.insert_one({
                     "user_id": student_id, "email": semail or None, "username": final_username,
-                    "password_hash": hash_pw(final_password), "name": sname, "role": "child",
+                    "password_hash": hash_pw(final_password), "must_change_password": True, "name": sname, "role": "child",
                     "grade": grade, "school_id": school_id, "streak_count": 0, "balance": 100.0,
                     "created_at": now_iso(), "created_by_school": True, "upload_batch_id": batch_id,
                 })
