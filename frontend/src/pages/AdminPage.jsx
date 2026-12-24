@@ -29,6 +29,9 @@ import {
 } from "@/components/ui/dialog";
 import { useAdminBackgroundSync } from '@/hooks/useAdminBackgroundSync';
 
+// Rows drawn per page; the full list is always loaded, filtered and exported
+const USERS_PER_PAGE = 100;
+
 export default function AdminPage({ user }) {
   const navigate = useNavigate();
   const [stats, setStats] = useState(null);
@@ -196,6 +199,9 @@ export default function AdminPage({ user }) {
     }
   };
   
+  const [userPage, setUserPage] = useState(0);
+  useEffect(() => { setUserPage(0); }, [filters, userDateFrom, userDateTo]);
+
   // Filter users based on selected filters
   const filteredUsers = users.filter(u => {
     if (filters.role !== 'all' && u.role !== filters.role) return false;
@@ -221,6 +227,10 @@ export default function AdminPage({ user }) {
     }
     return true;
   });
+  const lastUserPage = Math.max(0, Math.ceil(filteredUsers.length / USERS_PER_PAGE) - 1);
+  const currentUserPage = Math.min(userPage, lastUserPage);
+  const firstUserRow = currentUserPage * USERS_PER_PAGE;
+  const pageUsers = filteredUsers.slice(firstUserRow, firstUserRow + USERS_PER_PAGE);
   
   const handleResetPassword = async () => {
     if (resetPwForm.password.length < 6) {
@@ -1337,7 +1347,7 @@ export default function AdminPage({ user }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {filteredUsers.map((u) => (
+                  {pageUsers.map((u) => (
                     <tr key={u.user_id} className={`border-b border-gray-100 hover:bg-gray-50 ${selectedUsers.has(u.user_id) ? 'bg-blue-50' : ''}`}>
                       <td className="py-3 px-3">
                         <input
@@ -1525,6 +1535,21 @@ export default function AdminPage({ user }) {
                 </tbody>
               </table>
             </div>
+            {lastUserPage > 0 && (
+              <div className="flex items-center justify-end gap-3 pt-4">
+                <span className="text-sm text-gray-500" data-testid="users-page-range">
+                  {firstUserRow + 1}–{firstUserRow + pageUsers.length} of {filteredUsers.length}
+                </span>
+                <Button size="sm" variant="outline" disabled={currentUserPage === 0}
+                  onClick={() => setUserPage(currentUserPage - 1)} data-testid="users-prev-page-btn">
+                  Previous
+                </Button>
+                <Button size="sm" variant="outline" disabled={currentUserPage === lastUserPage}
+                  onClick={() => setUserPage(currentUserPage + 1)} data-testid="users-next-page-btn">
+                  Next
+                </Button>
+              </div>
+            )}
           </div>
         )}
         

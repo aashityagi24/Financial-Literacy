@@ -64,10 +64,10 @@ async def get_users(request: Request):
     from services.auth import require_admin
     db = get_db()
     await require_admin(request)
-    users = await db.users.find({}, {"_id": 0}).to_list(1000)
+    users = await db.users.find({}, {"_id": 0}).to_list(length=None)
     
     # Get all schools for lookup
-    schools = await db.schools.find({}, {"_id": 0, "school_id": 1, "name": 1}).to_list(100)
+    schools = await db.schools.find({}, {"_id": 0, "school_id": 1, "name": 1}).to_list(length=None)
     school_map = {s["school_id"]: s["name"] for s in schools}
     
     # Get all completed subscriptions for lookup
@@ -75,7 +75,7 @@ async def get_users(request: Request):
     all_subs = await db.subscriptions.find({
         "payment_status": "completed",
         "is_active": True,
-    }, {"_id": 0, "parent_emails": 1, "child_user_ids": 1, "end_date": 1, "plan_type": 1, "duration": 1, "granted_by_admin": 1, "batch_name": 1, "grade": 1}).to_list(1000)
+    }, {"_id": 0, "parent_emails": 1, "child_user_ids": 1, "end_date": 1, "plan_type": 1, "duration": 1, "granted_by_admin": 1, "batch_name": 1, "grade": 1}).to_list(length=None)
     
     # Build lookup maps for both parent_emails (adult accounts) and
     # child_user_ids (used for email-less children granted a subscription).
@@ -112,11 +112,11 @@ async def get_users(request: Request):
     if child_ids:
         links = await db.parent_child_links.find(
             {"child_id": {"$in": child_ids}, "status": "active"}, {"_id": 0, "parent_id": 1, "child_id": 1}
-        ).to_list(5000)
+        ).to_list(length=None)
         parent_ids = list({l["parent_id"] for l in links})
         parent_users = await db.users.find(
             {"user_id": {"$in": parent_ids}}, {"_id": 0, "user_id": 1, "email": 1}
-        ).to_list(5000)
+        ).to_list(length=None)
         parent_email_map = {p["user_id"]: (p.get("email") or "").lower() for p in parent_users}
         for l in links:
             pe = parent_email_map.get(l["parent_id"])
