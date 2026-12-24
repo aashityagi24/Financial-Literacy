@@ -156,6 +156,7 @@ A gamified financial literacy learning application for children (K-5) with disti
 - Money Masters batches (`db.money_masters_batches`): admin-managed, per-grade, dated, priced cohorts — buying one includes that batch's live classes and curriculum content, no base plan required.
 - Live Classes (`db.live_classes`): admin-managed dated sessions, grade-range + curriculum scoped, visible to child/parent only.
 - **Admin Password Reset (Dec 9, 2026)**: Admin can reset any user's password from the Users tab. Key icon button opens a dialog with New Password + Confirm Password fields (show/hide toggle). Backend endpoint `PUT /api/admin/users/{user_id}/reset-password` hashes with SHA-256 (matching existing convention) and invalidates all active sessions for that user so they must re-login with the new password. Non-admin calls are rejected 403.
+- **School credentials (Dec 2026)**: Bulk upload generates usernames `firstname_lastname` and passwords `firstname@123` (students, parents; teachers random). `GET /api/school/credentials` + "Download Credentials" on the School Dashboard export one row per student (class, teacher, student login, linked parent logins). Passwords stay hashed only: the export shows one only while it still matches the name-based default; custom passwords appear only in the browser session that uploaded them.
 - See `CHANGELOG.md` for the full chronological implementation log and `ROADMAP.md` for the prioritized backlog.
 
 ## Performance Architecture (Oct–Nov 2026)

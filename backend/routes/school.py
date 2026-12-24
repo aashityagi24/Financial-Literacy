@@ -1,5 +1,5 @@
 """School-related routes - Admin management and School dashboard"""
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request, Response
 from datetime import datetime, timezone, timedelta
 import uuid
 import hashlib
@@ -789,6 +789,74 @@ async def school_get_users(request: Request):
         }
     }
 
+@router.get("/school/credentials")
+async def school_get_credentials(request: Request, response: Response):
+    """One entry per student with class, login and linked parent logins, for the school to share.
+
+    Passwords are only stored hashed, so one is returned only while it still
+    matches the default derived from the account name.
+    """
+    from services.auth import require_school
+    from services.user_provisioning import name_based_password
+    db = get_db()
+    school = await require_school(request)
+    school_id = school["school_id"]
+    response.headers["Cache-Control"] = "no-store"
+
+    fields = {"_id": 0, "user_id": 1, "name": 1, "email": 1, "username": 1,
+              "grade": 1, "role": 1, "password_hash": 1}
+    users = await db.users.find({"school_id": school_id}, fields).to_list(length=None)
+    students = [u for u in users if u.get("role") == "child"]
+    parents = {u["user_id"]: u for u in users if u.get("role") == "parent"}
+    teachers = {u["user_id"]: u for u in users if u.get("role") == "teacher"}
+    student_ids = [s["user_id"] for s in students]
+
+    classrooms = {c["classroom_id"]: c for c in await db.classrooms.find(
+        {"teacher_id": {"$in": list(teachers)}},
+        {"_id": 0, "classroom_id": 1, "name": 1, "teacher_id": 1},
+    ).to_list(length=None)}
+    enrollments = await db.classroom_students.find(
+        {"classroom_id": {"$in": list(classrooms)}, "student_id": {"$in": student_ids}},
+        {"_id": 0, "classroom_id": 1, "student_id": 1},
+    ).to_list(length=None)
+    links = await db.parent_child_links.find(
+        {"parent_id": {"$in": list(parents)}, "child_id": {"$in": student_ids}},
+        {"_id": 0, "parent_id": 1, "child_id": 1},
+    ).to_list(length=None)
+
+    classes_by_student, parents_by_student = {}, {}
+    for e in enrollments:
+        classes_by_student.setdefault(e["student_id"], {})[e["classroom_id"]] = classrooms[e["classroom_id"]]
+    for link in links:
+        parents_by_student.setdefault(link["child_id"], {})[link["parent_id"]] = parents[link["parent_id"]]
+
+    def account(u):
+        stored = u.get("password_hash")
+        default = name_based_password(u.get("name") or "")
+        is_default = bool(stored) and hashlib.sha256(default.encode()).hexdigest() == stored
+        return {
+            "user_id": u["user_id"],
+            "name": u.get("name") or "",
+            "login": u.get("username") or u.get("email") or "",
+            "email": u.get("email") or "",
+            "password": default if is_default else None,
+            "password_status": "default" if is_default else ("custom" if stored else "not_set"),
+        }
+
+    rows = []
+    for s in students:
+        classes = list(classes_by_student.get(s["user_id"], {}).values())
+        rows.append({
+            **account(s),
+            "grade": s.get("grade"),
+            "class_name": "; ".join(c.get("name") or "" for c in classes),
+            "teacher_name": "; ".join(dict.fromkeys(teachers[c["teacher_id"]].get("name") or "" for c in classes)),
+            "parents": [account(p) for p in parents_by_student.get(s["user_id"], {}).values()],
+        })
+    rows.sort(key=lambda r: (not r["class_name"], r["class_name"].lower(), r["name"].lower()))
+    return {"school_name": school["name"], "students": rows}
+
+
 # ============== SCHOOL BULK UPLOAD ==============
 
 @router.post("/school/upload/teachers")
@@ -1203,7 +1271,7 @@ async def school_upload_unified(request: Request):
             if not existing.get("password_hash"):
                 pw = name_based_password(name or existing.get("name") or "") if role == "parent" else auto_generate_password()
                 set_fields["password_hash"] = hash_pw(pw)
-                result["credentials"].append({"name": existing.get("name") or name, "role": role, "login": email, "password": pw})
+                result["credentials"].append({"user_id": uid, "name": existing.get("name") or name, "role": role, "login": email, "password": pw})
             await db.users.update_one({"user_id": uid}, {"$set": set_fields})
         else:
             uid = f"user_{uuid.uuid4().hex[:12]}"
@@ -1214,7 +1282,7 @@ async def school_upload_unified(request: Request):
                 "created_at": now_iso(), "created_by_school": True,
             })
             result["teachers_created" if role == "teacher" else "parents_created"] += 1
-            result["credentials"].append({"name": name or email, "role": role, "login": email, "password": pw})
+            result["credentials"].append({"user_id": uid, "name": name or email, "role": role, "login": email, "password": pw})
         cache[email] = uid
         return uid
 
@@ -1294,7 +1362,7 @@ async def school_upload_unified(request: Request):
                     pw = spassword or name_based_password(sname)
                     set_fields["password_hash"] = hash_pw(pw)
                     result["credentials"].append({
-                        "name": existing_student.get("name") or sname, "role": "student",
+                        "user_id": student_id, "name": existing_student.get("name") or sname, "role": "student",
                         "login": existing_student.get("email") or existing_student.get("username"), "password": pw,
                     })
                 await db.users.update_one({"user_id": student_id}, {"$set": set_fields})
@@ -1323,7 +1391,7 @@ async def school_upload_unified(request: Request):
                     })
                 result["students_created"] += 1
                 result["credentials"].append({
-                    "name": sname, "role": "student",
+                    "user_id": student_id, "name": sname, "role": "student",
                     "login": semail or final_username, "password": final_password,
                 })
 

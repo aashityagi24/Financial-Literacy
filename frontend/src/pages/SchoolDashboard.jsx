@@ -3,6 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import axios from 'axios';
 import { toast } from 'sonner';
 import { API } from '@/App';
+import { downloadFamilyCredentials } from '@/utils/schoolCredentials';
 import {
   School, Users, GraduationCap, BookOpen, LogOut, BarChart3, 
   Upload, ChevronDown, ChevronUp, Search, Download, FileText,
@@ -58,6 +59,8 @@ export default function SchoolDashboard() {
   const [csvPreview, setCsvPreview] = useState([]);
   const [uploadLoading, setUploadLoading] = useState(false);
   const [uploadResult, setUploadResult] = useState(null);
+  const [uploadedPasswords, setUploadedPasswords] = useState({});
+  const [credentialsLoading, setCredentialsLoading] = useState(false);
   
   // Individual User Creation State
   const [showAddUserModal, setShowAddUserModal] = useState(false);
@@ -174,6 +177,10 @@ export default function SchoolDashboard() {
       
       setUploadResult(response.data);
       const r = response.data;
+      setUploadedPasswords((prev) => ({
+        ...prev,
+        ...Object.fromEntries((r.credentials || []).map((c) => [c.user_id, c.password])),
+      }));
       toast.success(`Created ${r.students_created || 0} students, ${r.teachers_created || 0} teachers, ${r.parents_created || 0} parents`);
       fetchDashboardData();
     } catch (error) {
@@ -181,6 +188,26 @@ export default function SchoolDashboard() {
       setUploadResult({ errors: [error.response?.data?.detail || 'Upload failed'] });
     } finally {
       setUploadLoading(false);
+    }
+  };
+
+  const handleDownloadCredentials = async () => {
+    setCredentialsLoading(true);
+    try {
+      const { data } = await axios.get(`${API}/school/credentials`, { withCredentials: true });
+      if (data.students.length === 0) {
+        toast.error('No students found to download');
+        return;
+      }
+      const missing = downloadFamilyCredentials(data, uploadedPasswords);
+      toast.success(`Downloaded login details for ${data.students.length} students`);
+      if (missing > 0) {
+        toast.info(`${missing} account(s) have a changed, custom or missing password, so it can't be shown in the file`);
+      }
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Failed to download credentials');
+    } finally {
+      setCredentialsLoading(false);
     }
   };
 
@@ -510,6 +537,16 @@ export default function SchoolDashboard() {
             Add User
           </button>
           
+          <button
+            onClick={handleDownloadCredentials}
+            disabled={credentialsLoading}
+            className="px-4 py-2 rounded-lg font-medium flex items-center gap-2 bg-white text-[#1D3557] border border-[#1D3557] hover:bg-gray-100 transition-colors disabled:opacity-50"
+            data-testid="download-family-credentials-btn"
+          >
+            <Download className="w-4 h-4" />
+            {credentialsLoading ? 'Preparing...' : 'Download Credentials'}
+          </button>
+
           {/* Bulk Upload Button */}
           <button
             onClick={() => setShowUploadModal(true)}
@@ -890,7 +927,7 @@ export default function SchoolDashboard() {
 
       {/* CSV Upload Modal */}
       <Dialog open={showUploadModal} onOpenChange={setShowUploadModal}>
-        <DialogContent className="bg-white max-w-2xl">
+        <DialogContent className="max-h-[90vh] overflow-y-auto bg-white max-w-2xl">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Upload className="w-5 h-5 text-[#06D6A0]" />
@@ -1010,7 +1047,7 @@ export default function SchoolDashboard() {
                       Login credentials ({uploadResult.credentials.length})
                     </p>
                     <p className="text-xs text-green-700 mb-2">
-                      Share these with the respective students, teachers and parents — they won&apos;t be shown again.
+                      Download these now: teacher passwords and any custom passwords won&apos;t be shown again.
                     </p>
                     <div className="max-h-48 overflow-y-auto border border-green-200 rounded bg-white">
                       <table className="w-full text-xs">
@@ -1034,6 +1071,14 @@ export default function SchoolDashboard() {
                         </tbody>
                       </table>
                     </div>
+                    <button
+                      onClick={handleDownloadCredentials}
+                      disabled={credentialsLoading}
+                      className="mt-2 mr-4 text-xs font-medium text-green-700 hover:underline disabled:opacity-50"
+                      data-testid="download-family-credentials-modal-btn"
+                    >
+                      Download student &amp; parent sheet (with class)
+                    </button>
                     <button
                       onClick={() => {
                         const text = ['name,role,login,password']
