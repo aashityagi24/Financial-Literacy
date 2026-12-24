@@ -1026,20 +1026,29 @@ async def school_upload_students(request: Request):
             existing = await db.users.find_one({"username": username_in})
         
         if existing:
-            if not existing.get("school_id"):
-                update = {"school_id": school_id, "role": "child", "grade": grade}
-                await db.users.update_one(
-                    {"user_id": existing["user_id"]},
-                    {"$set": update}
-                )
-                user_id = existing["user_id"]
-                created += 1
-            elif existing.get("school_id") == school_id:
-                user_id = existing["user_id"]  # Already in school
-            else:
+            if existing.get("school_id") and existing.get("school_id") != school_id:
                 ident = email or username_in
                 errors.append(f"User {ident} already belongs to another school")
                 continue
+            reset_pw = password_in or SCHOOL_DEFAULT_PASSWORD
+            if len(reset_pw) < 6:
+                errors.append(f"{name}: password must be at least 6 characters")
+                continue
+            update = {
+                "password_hash": hashlib.sha256(reset_pw.encode()).hexdigest(),
+                "must_change_password": True,
+            }
+            if not existing.get("school_id"):
+                update.update({"school_id": school_id, "role": "child", "grade": grade})
+                created += 1
+            await db.users.update_one({"user_id": existing["user_id"]}, {"$set": update})
+            user_id = existing["user_id"]
+            credentials.append({
+                "name": existing.get("name") or name,
+                "username": existing.get("username"),
+                "password": reset_pw,
+                "email": existing.get("email"),
+            })
         else:
             try:
                 final_username = await resolve_username(db, username_in, name, email, prefer_name=True)
@@ -1278,7 +1287,7 @@ async def school_upload_unified(request: Request):
             set_fields = {"role": role}
             if not existing.get("school_id"):
                 set_fields["school_id"] = school_id
-            if not existing.get("password_hash"):
+            if role == "parent" or not existing.get("password_hash"):
                 pw = SCHOOL_DEFAULT_PASSWORD if role == "parent" else auto_generate_password()
                 set_fields["password_hash"] = hash_pw(pw)
                 set_fields["must_change_password"] = role == "parent"
@@ -1387,14 +1396,13 @@ async def school_upload_unified(request: Request):
                     continue
                 student_id = existing_student["user_id"]
                 set_fields = {"school_id": school_id, "role": "child", "grade": grade}
-                if not existing_student.get("password_hash"):
-                    pw = spassword or SCHOOL_DEFAULT_PASSWORD
-                    set_fields["password_hash"] = hash_pw(pw)
-                    set_fields["must_change_password"] = True
-                    result["credentials"].append({
-                        "user_id": student_id, "name": existing_student.get("name") or sname, "role": "student",
-                        "login": existing_student.get("email") or existing_student.get("username"), "password": pw,
-                    })
+                pw = spassword or SCHOOL_DEFAULT_PASSWORD
+                set_fields["password_hash"] = hash_pw(pw)
+                set_fields["must_change_password"] = True
+                result["credentials"].append({
+                    "user_id": student_id, "name": existing_student.get("name") or sname, "role": "student",
+                    "login": existing_student.get("email") or existing_student.get("username"), "password": pw,
+                })
                 await db.users.update_one({"user_id": student_id}, {"$set": set_fields})
             else:
                 try:
