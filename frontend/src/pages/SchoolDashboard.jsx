@@ -3,12 +3,13 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import axios from 'axios';
 import { toast } from 'sonner';
 import { API } from '@/App';
+import { SchoolUploadHistory } from '@/components/SchoolUploadHistory';
 import { downloadFamilyCredentials } from '@/utils/schoolCredentials';
 import {
   School, Users, GraduationCap, BookOpen, LogOut, BarChart3, 
   Upload, ChevronDown, ChevronUp, Search, Download, FileText,
   TrendingUp, Wallet, Target, Award, RefreshCw, X, Check, AlertCircle,
-  UserPlus, Baby, Trash2, AlertTriangle
+  UserPlus, Baby, Trash2, AlertTriangle, History
 } from 'lucide-react';
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -59,6 +60,8 @@ export default function SchoolDashboard() {
   const [csvPreview, setCsvPreview] = useState([]);
   const [uploadLoading, setUploadLoading] = useState(false);
   const [uploadResult, setUploadResult] = useState(null);
+  const [uploadFileName, setUploadFileName] = useState('');
+  const [showUploadHistory, setShowUploadHistory] = useState(false);
   const [uploadedPasswords, setUploadedPasswords] = useState({});
   const [credentialsLoading, setCredentialsLoading] = useState(false);
   
@@ -152,6 +155,7 @@ export default function SchoolDashboard() {
         }
       }
       
+      setUploadFileName(file.name);
       setCsvData(data);
       setCsvPreview(data.slice(0, 5));
     };
@@ -171,7 +175,7 @@ export default function SchoolDashboard() {
     try {
       const response = await axios.post(
         `${API}/school/upload/unified`,
-        { data: csvData },
+        { data: csvData, file_name: uploadFileName },
         { withCredentials: true }
       );
       
@@ -545,6 +549,15 @@ export default function SchoolDashboard() {
           >
             <Download className="w-4 h-4" />
             {credentialsLoading ? 'Preparing...' : 'Download Credentials'}
+          </button>
+
+          <button
+            onClick={() => setShowUploadHistory(true)}
+            className="px-4 py-2 rounded-lg font-medium flex items-center gap-2 bg-white text-[#1D3557] border border-[#1D3557] hover:bg-gray-100 transition-colors"
+            data-testid="past-uploads-btn"
+          >
+            <History className="w-4 h-4" />
+            Past Uploads
           </button>
 
           {/* Bulk Upload Button */}
@@ -924,6 +937,12 @@ export default function SchoolDashboard() {
           </div>
         )}
       </main>
+
+      <SchoolUploadHistory
+        open={showUploadHistory}
+        onOpenChange={setShowUploadHistory}
+        onDeleted={fetchDashboardData}
+      />
 
       {/* CSV Upload Modal */}
       <Dialog open={showUploadModal} onOpenChange={setShowUploadModal}>

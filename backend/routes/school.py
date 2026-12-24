@@ -1235,12 +1235,19 @@ async def school_upload_unified(request: Request):
 
     body = await request.json()
     rows = body.get("data", [])
+    batch_id = f"upload_{uuid.uuid4().hex[:12]}"
 
     def now_iso():
         return datetime.now(timezone.utc).isoformat()
 
     def hash_pw(p):
         return hashlib.sha256(p.encode()).hexdigest()
+
+    await db.school_upload_batches.insert_one({
+        "batch_id": batch_id, "school_id": school_id,
+        "file_name": str(body.get("file_name") or "")[:200],
+        "row_count": len(rows), "created_at": now_iso(),
+    })
 
     result = {
         "students_created": 0, "teachers_created": 0, "parents_created": 0,
@@ -1279,7 +1286,7 @@ async def school_upload_unified(request: Request):
             await db.users.insert_one({
                 "user_id": uid, "email": email, "name": name or email, "role": role,
                 "school_id": school_id, "password_hash": hash_pw(pw),
-                "created_at": now_iso(), "created_by_school": True,
+                "created_at": now_iso(), "created_by_school": True, "upload_batch_id": batch_id,
             })
             result["teachers_created" if role == "teacher" else "parents_created"] += 1
             result["credentials"].append({"user_id": uid, "name": name or email, "role": role, "login": email, "password": pw})
@@ -1302,7 +1309,7 @@ async def school_upload_unified(request: Request):
             await db.classrooms.insert_one({
                 "classroom_id": cid, "teacher_id": teacher_id, "name": class_name,
                 "grade_level": grade, "grade": grade, "join_code": join_code,
-                "created_at": now_iso(),
+                "created_at": now_iso(), "upload_batch_id": batch_id,
             })
             result["classrooms_created"] += 1
         classroom_cache[key] = cid
@@ -1399,7 +1406,7 @@ async def school_upload_unified(request: Request):
                     "user_id": student_id, "email": semail or None, "username": final_username,
                     "password_hash": hash_pw(final_password), "name": sname, "role": "child",
                     "grade": grade, "school_id": school_id, "streak_count": 0, "balance": 100.0,
-                    "created_at": now_iso(), "created_by_school": True,
+                    "created_at": now_iso(), "created_by_school": True, "upload_batch_id": batch_id,
                 })
                 for account_type in ["spending", "savings", "investing", "gifting"]:
                     await db.wallet_accounts.insert_one({
@@ -1447,7 +1454,128 @@ async def school_upload_unified(request: Request):
         except Exception as e:  # pragma: no cover - defensive
             result["errors"].append(f"Row {rownum}: {e}")
 
+    if not (result["students_created"] or result["teachers_created"] or result["parents_created"]):
+        await db.school_upload_batches.delete_one({"batch_id": batch_id})
     return result
+
+
+async def _delete_school_users(db, users):
+    """Delete accounts plus their classes, enrolments, wallets, links and sessions."""
+    ids = {role: [u["user_id"] for u in users if u.get("role") == role] for role in ("teacher", "child", "parent")}
+    removed = {"classrooms": 0, "enrollments": 0}
+    if ids["teacher"]:
+        classrooms = await db.classrooms.find(
+            {"teacher_id": {"$in": ids["teacher"]}}, {"_id": 0, "classroom_id": 1}).to_list(length=None)
+        removed = await _delete_classrooms(db, [c["classroom_id"] for c in classrooms])
+    if ids["child"]:
+        await db.classroom_students.delete_many({"student_id": {"$in": ids["child"]}})
+        await db.wallet_accounts.delete_many({"user_id": {"$in": ids["child"]}})
+        await db.parent_child_links.delete_many({"child_id": {"$in": ids["child"]}})
+    if ids["parent"]:
+        await db.parent_child_links.delete_many({"parent_id": {"$in": ids["parent"]}})
+    all_ids = [u["user_id"] for u in users]
+    await db.user_sessions.delete_many({"user_id": {"$in": all_ids}})
+    await db.users.delete_many({"user_id": {"$in": all_ids}})
+    return removed
+
+
+async def _delete_classrooms(db, classroom_ids):
+    if not classroom_ids:
+        return {"classrooms": 0, "enrollments": 0}
+    in_classes = {"classroom_id": {"$in": classroom_ids}}
+    enrollments = await db.classroom_students.delete_many(in_classes)
+    await db.classroom_content_completions.delete_many(in_classes)
+    classrooms = await db.classrooms.delete_many(in_classes)
+    return {"classrooms": classrooms.deleted_count, "enrollments": enrollments.deleted_count}
+
+
+async def _plan_upload_deletion(db, school_id, batch_id):
+    """Work out what deleting an upload removes. Teachers, classes and parents
+    still used by students outside the upload are kept."""
+    if not await db.school_upload_batches.find_one({"batch_id": batch_id, "school_id": school_id}, {"_id": 1}):
+        raise HTTPException(status_code=404, detail="Upload not found")
+    users = await db.users.find(
+        {"upload_batch_id": batch_id, "school_id": school_id, "role": {"$in": ["teacher", "child", "parent"]}},
+        {"_id": 0, "user_id": 1, "role": 1, "name": 1, "last_login_at": 1},
+    ).to_list(length=None)
+    child_ids = [u["user_id"] for u in users if u["role"] == "child"]
+    teacher_ids = [u["user_id"] for u in users if u["role"] == "teacher"]
+    parent_ids = [u["user_id"] for u in users if u["role"] == "parent"]
+
+    classrooms = await db.classrooms.find(
+        {"$or": [{"teacher_id": {"$in": teacher_ids}}, {"upload_batch_id": batch_id}]},
+        {"_id": 0, "classroom_id": 1, "teacher_id": 1, "upload_batch_id": 1},
+    ).to_list(length=None)
+    used_classes = set(await db.classroom_students.distinct("classroom_id", {
+        "classroom_id": {"$in": [c["classroom_id"] for c in classrooms]}, "student_id": {"$nin": child_ids}}))
+    kept_ids = {c["teacher_id"] for c in classrooms if c["classroom_id"] in used_classes}
+    kept_ids |= set(await db.parent_child_links.distinct("parent_id", {
+        "parent_id": {"$in": parent_ids}, "child_id": {"$nin": child_ids}}))
+
+    delete_users = [u for u in users if u["user_id"] not in kept_ids]
+    deleted_teachers = {u["user_id"] for u in delete_users if u["role"] == "teacher"}
+    return {
+        "users": delete_users,
+        "kept": [u for u in users if u["user_id"] in kept_ids],
+        "classroom_ids": [
+            c["classroom_id"] for c in classrooms if c["classroom_id"] not in used_classes
+            and (c["teacher_id"] in deleted_teachers or c.get("upload_batch_id") == batch_id)
+        ],
+    }
+
+
+def _summarize_upload_deletion(plan):
+    def count(role):
+        return sum(1 for u in plan["users"] if u["role"] == role)
+    return {
+        "students": count("child"), "teachers": count("teacher"), "parents": count("parent"),
+        "classrooms": len(plan["classroom_ids"]),
+        "logged_in": sum(1 for u in plan["users"] if u.get("last_login_at")),
+        "kept": [{"name": u.get("name"), "role": u["role"]} for u in plan["kept"]],
+    }
+
+
+@router.get("/school/uploads")
+async def school_list_uploads(request: Request):
+    """Past bulk uploads that still have accounts, newest first."""
+    from services.auth import require_school
+    db = get_db()
+    school = await require_school(request)
+    school_id = school["school_id"]
+    batches = await db.school_upload_batches.find(
+        {"school_id": school_id}, {"_id": 0, "school_id": 0}).sort("created_at", -1).to_list(length=None)
+    counts = {}
+    async for g in db.users.aggregate([
+        {"$match": {"school_id": school_id, "upload_batch_id": {"$in": [b["batch_id"] for b in batches]}}},
+        {"$group": {"_id": {"batch": "$upload_batch_id", "role": "$role"}, "n": {"$sum": 1}}},
+    ]):
+        counts.setdefault(g["_id"]["batch"], {})[g["_id"].get("role")] = g["n"]
+    return {"uploads": [
+        {**b, "students": c.get("child", 0), "teachers": c.get("teacher", 0), "parents": c.get("parent", 0)}
+        for b in batches if (c := counts.get(b["batch_id"]))
+    ]}
+
+
+@router.get("/school/uploads/{batch_id}/deletion-preview")
+async def school_preview_upload_deletion(batch_id: str, request: Request):
+    from services.auth import require_school
+    db = get_db()
+    school = await require_school(request)
+    return _summarize_upload_deletion(await _plan_upload_deletion(db, school["school_id"], batch_id))
+
+
+@router.delete("/school/uploads/{batch_id}")
+async def school_delete_upload(batch_id: str, request: Request):
+    """Delete every account and class an upload created, except those still in use."""
+    from services.auth import require_school
+    db = get_db()
+    school = await require_school(request)
+    plan = await _plan_upload_deletion(db, school["school_id"], batch_id)
+    await _delete_classrooms(db, plan["classroom_ids"])
+    await _delete_school_users(db, plan["users"])
+    if not plan["kept"]:
+        await db.school_upload_batches.delete_one({"batch_id": batch_id, "school_id": school["school_id"]})
+    return _summarize_upload_deletion(plan)
 
 
 @router.delete("/school/users/{user_id}")
@@ -1472,29 +1600,9 @@ async def school_delete_user(user_id: str, request: Request):
         raise HTTPException(status_code=403, detail="This user does not belong to your school")
 
     role = target.get("role")
-    removed = {"classrooms": 0, "enrollments": 0}
-
-    if role == "teacher":
-        classrooms = await db.classrooms.find({"teacher_id": user_id}, {"_id": 0, "classroom_id": 1}).to_list(length=None)
-        classroom_ids = [c["classroom_id"] for c in classrooms]
-        if classroom_ids:
-            enr = await db.classroom_students.delete_many({"classroom_id": {"$in": classroom_ids}})
-            removed["enrollments"] = enr.deleted_count
-            await db.classroom_content_completions.delete_many({"classroom_id": {"$in": classroom_ids}})
-            cl = await db.classrooms.delete_many({"classroom_id": {"$in": classroom_ids}})
-            removed["classrooms"] = cl.deleted_count
-    elif role == "child":
-        await db.classroom_students.delete_many({"student_id": user_id})
-        await db.wallet_accounts.delete_many({"user_id": user_id})
-        await db.parent_child_links.delete_many({"child_id": user_id})
-    elif role == "parent":
-        await db.parent_child_links.delete_many({"parent_id": user_id})
-    else:
+    if role not in ("teacher", "child", "parent"):
         raise HTTPException(status_code=400, detail=f"Cannot delete a user with role '{role}' here")
-
-    # Remove any active sessions and the account itself
-    await db.sessions.delete_many({"user_id": user_id})
-    await db.users.delete_one({"user_id": user_id})
+    removed = await _delete_school_users(db, [target])
 
     return {"message": f"{role.capitalize()} deleted", "role": role, **removed}
 

@@ -28,7 +28,7 @@ def ctx():
     school = login_school("springfield", "school123")
     base = {"student_grade": 2, "teacher_name": "Tara Rao", "teacher_email": f"{TAG}t@qa.test",
             "class_name": f"{TAG} 2A", "parent_name": "Pia Lalwani", "parent_email": f"{TAG}p@qa.test"}
-    up = school.post(f"{API}/school/upload/unified", timeout=60, json={"data": [
+    up = school.post(f"{API}/school/upload/unified", timeout=60, json={"file_name": TAG, "data": [
         {**base, "student_name": f"Moti {TAG}"},
         {**base, "student_name": f"Custom {TAG}", "student_password": "Secret!99"},
     ]}).json()
@@ -40,6 +40,7 @@ def ctx():
     db.wallet_accounts.delete_many({"user_id": {"$in": ids}})
     db.users.delete_many({"user_id": {"$in": ids}})
     db.schools.delete_one({"school_id": OTHER})
+    db.school_upload_batches.delete_many({"file_name": TAG})
     client.close()
 
 
@@ -83,7 +84,7 @@ def upload(school, **over):
     row = {"student_name": f"Rey {TAG}", "student_grade": 2, "teacher_name": "Tara Rao",
            "teacher_email": f"{TAG}t@qa.test", "class_name": f"{TAG} 2A",
            "parent_name": "Ria Lalwani", "parent_email": f"{TAG}r@qa.test", **over}
-    r = school.post(f"{API}/school/upload/unified", json={"data": [row]}, timeout=60)
+    r = school.post(f"{API}/school/upload/unified", json={"file_name": TAG, "data": [row]}, timeout=60)
     assert r.status_code == 200, r.text
     return r.json()
 
@@ -113,3 +114,53 @@ def test_parent_error_creates_no_student(ctx):
     assert res["errors"] and res["students_created"] == 0
     assert db.users.count_documents({"name": f"Orphan {TAG}"}) == 0
     assert upload(school, student_name=f"Orphan {TAG}")["parent_links"] == 1
+
+
+def latest(school):
+    return school.get(f"{API}/school/uploads", timeout=30).json()["uploads"][0]
+
+
+def test_delete_upload(ctx):
+    db, school, _ = ctx
+    d = {"teacher_email": f"{TAG}dt@qa.test", "parent_email": f"{TAG}dp@qa.test", "class_name": f"{TAG} D"}
+    upload(school, student_name=f"Del One {TAG}", **d)
+    first = latest(school)
+    assert (first["students"], first["teachers"], first["parents"]) == (1, 1, 1)
+    upload(school, student_name=f"Del Two {TAG}", **d)
+    second = latest(school)
+    assert (second["students"], second["teachers"], second["parents"]) == (1, 0, 0)
+
+    url = f"{API}/school/uploads/{first['batch_id']}"
+    other = login_school(TAG, "other123")
+    assert other.delete(url, timeout=30).status_code == 404
+    assert other.get(url + "/deletion-preview", timeout=30).status_code == 404
+    assert other.get(f"{API}/school/uploads", timeout=30).json()["uploads"] == []
+    assert requests.delete(url, timeout=30).status_code in (401, 403)
+
+    child = db.users.find_one({"name": f"Del One {TAG}"})
+    login = requests.post(f"{API}/auth/login", json={"identifier": child["username"], "password": "del@123"}, timeout=30)
+    assert login.status_code == 200
+    preview = school.get(url + "/deletion-preview", timeout=30).json()
+    assert preview["logged_in"] == 1 and preview["classrooms"] == 0
+    assert school.delete(url, timeout=30).json() == preview
+    assert (preview["students"], {k["role"] for k in preview["kept"]}) == (1, {"teacher", "parent"})
+    for coll, key in (("users", "user_id"), ("user_sessions", "user_id"), ("wallet_accounts", "user_id"),
+                      ("classroom_students", "student_id"), ("parent_child_links", "child_id")):
+        assert db[coll].count_documents({key: child["user_id"]}) == 0, coll
+    assert db.users.count_documents({"name": f"Del Two {TAG}"}) == 1
+
+    school.delete(f"{API}/school/uploads/{second['batch_id']}", timeout=30)
+    rest = school.delete(url, timeout=30).json()
+    assert (rest["teachers"], rest["parents"], rest["classrooms"], rest["kept"]) == (1, 1, 1, [])
+    assert db.users.count_documents({"email": {"$regex": f"^{TAG}d[tp]@"}}) == 0
+    assert db.classrooms.count_documents({"name": f"{TAG} D"}) == 0
+    assert school.delete(url, timeout=30).status_code == 404
+
+
+def test_delete_upload_keeps_existing_accounts(ctx):
+    db, school, _ = ctx
+    upload(school, student_name=f"Late {TAG}", class_name=f"{TAG} New")
+    res = school.delete(f"{API}/school/uploads/{latest(school)['batch_id']}", timeout=30).json()
+    assert (res["students"], res["teachers"], res["parents"], res["classrooms"]) == (1, 0, 0, 1)
+    assert db.users.count_documents({"email": {"$in": [f"{TAG}t@qa.test", f"{TAG}r@qa.test"]}}) == 2
+    assert db.classrooms.count_documents({"name": f"{TAG} 2A"}) == 1
