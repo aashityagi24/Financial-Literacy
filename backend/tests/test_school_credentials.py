@@ -55,10 +55,10 @@ def test_mapping_and_login(ctx):
     _, school, up = ctx
     assert not up["errors"] and all(c["user_id"] for c in up["credentials"])
     row = rows(school)[f"Moti {TAG}"]
-    assert (row["login"], row["password"]) == (f"moti_{TAG}", "moti@123")
+    assert (row["login"], row["password"]) == (f"moti_{TAG}", "coinquest@123")
     assert (row["class_name"], row["teacher_name"], row["grade"]) == (f"{TAG} 2A", "Tara Rao", 2)
     parent = row["parents"][0]
-    assert (parent["login"], parent["password"]) == (f"{TAG}p@qa.test", "pia@123")
+    assert (parent["login"], parent["password"]) == (f"{TAG}p@qa.test", "coinquest@123")
     r = requests.post(f"{API}/auth/login", json={"identifier": row["login"], "password": row["password"]}, timeout=30)
     assert r.status_code == 200, r.text
 
@@ -138,7 +138,7 @@ def test_delete_upload(ctx):
     assert requests.delete(url, timeout=30).status_code in (401, 403)
 
     child = db.users.find_one({"name": f"Del One {TAG}"})
-    login = requests.post(f"{API}/auth/login", json={"identifier": child["username"], "password": "del@123"}, timeout=30)
+    login = requests.post(f"{API}/auth/login", json={"identifier": child["username"], "password": "coinquest@123"}, timeout=30)
     assert login.status_code == 200
     preview = school.get(url + "/deletion-preview", timeout=30).json()
     assert preview["logged_in"] == 1 and preview["classrooms"] == 0
@@ -164,3 +164,19 @@ def test_delete_upload_keeps_existing_accounts(ctx):
     assert (res["students"], res["teachers"], res["parents"], res["classrooms"]) == (1, 0, 0, 1)
     assert db.users.count_documents({"email": {"$in": [f"{TAG}t@qa.test", f"{TAG}r@qa.test"]}}) == 2
     assert db.classrooms.count_documents({"name": f"{TAG} 2A"}) == 1
+
+
+def test_earlier_name_based_password_still_listed(ctx):
+    db, school, _ = ctx
+    name = f"Rey {TAG}"
+    db.users.update_many({"name": name}, {"$set": {"password_hash": hashlib.sha256(b"rey@123").hexdigest()}})
+    assert rows(school)[name]["password"] == "rey@123"
+
+
+def test_non_latin_name(ctx):
+    _, school, _ = ctx
+    res = upload(school, student_name=f"आशी {TAG}")
+    cred = next(c for c in res["credentials"] if c["role"] == "student")
+    assert cred["password"] == "coinquest@123"
+    r = requests.post(f"{API}/auth/login", json={"identifier": cred["login"], "password": cred["password"]}, timeout=30)
+    assert r.status_code == 200, r.text

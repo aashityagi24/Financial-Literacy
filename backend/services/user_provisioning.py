@@ -15,6 +15,7 @@ from datetime import datetime, timezone
 
 
 _USERNAME_ALPHABET_RE = re.compile(r"[^a-z0-9_]+")
+SCHOOL_DEFAULT_PASSWORD = "coinquest@123"
 _RESERVED_USERNAMES = {"admin", "root", "system", "support", "test"}
 
 
@@ -48,7 +49,7 @@ def name_based_username(name: str) -> str:
 
 
 def name_based_password(name: str) -> str:
-    """'Aashi Bajrang Maheshwari' -> 'aashi@123' (first name + @123)."""
+    """Former school default ('aashi@123'), kept to recognise accounts created with it."""
     parts = _name_parts(name)
     first = parts[0] if parts else "user"
     pw = f"{first}@123"

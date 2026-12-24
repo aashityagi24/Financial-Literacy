@@ -794,10 +794,10 @@ async def school_get_credentials(request: Request, response: Response):
     """One entry per student with class, login and linked parent logins, for the school to share.
 
     Passwords are only stored hashed, so one is returned only while it still
-    matches the default derived from the account name.
+    matches the standard default (or the earlier name-based one).
     """
     from services.auth import require_school
-    from services.user_provisioning import name_based_password
+    from services.user_provisioning import SCHOOL_DEFAULT_PASSWORD, name_based_password
     db = get_db()
     school = await require_school(request)
     school_id = school["school_id"]
@@ -832,15 +832,17 @@ async def school_get_credentials(request: Request, response: Response):
 
     def account(u):
         stored = u.get("password_hash")
-        default = name_based_password(u.get("name") or "")
-        is_default = bool(stored) and hashlib.sha256(default.encode()).hexdigest() == stored
+        password = next((
+            p for p in (SCHOOL_DEFAULT_PASSWORD, name_based_password(u.get("name") or ""))
+            if hashlib.sha256(p.encode()).hexdigest() == stored
+        ), None)
         return {
             "user_id": u["user_id"],
             "name": u.get("name") or "",
             "login": u.get("username") or u.get("email") or "",
             "email": u.get("email") or "",
-            "password": default if is_default else None,
-            "password_status": "default" if is_default else ("custom" if stored else "not_set"),
+            "password": password,
+            "password_status": "default" if password else ("custom" if stored else "not_set"),
         }
 
     rows = []
@@ -971,7 +973,7 @@ async def school_upload_students(request: Request):
     auto-generated so children without email IDs can still be onboarded.
     """
     from services.auth import require_school
-    from services.user_provisioning import resolve_username, name_based_password
+    from services.user_provisioning import SCHOOL_DEFAULT_PASSWORD, resolve_username
     import hashlib
     db = get_db()
     school = await require_school(request)
@@ -1014,7 +1016,7 @@ async def school_upload_students(request: Request):
                 errors.append(f"{name}: {ve}")
                 continue
             if not password_in:
-                password_in = name_based_password(name)
+                password_in = SCHOOL_DEFAULT_PASSWORD
         
         user_id = None
         existing = None
@@ -1044,7 +1046,7 @@ async def school_upload_students(request: Request):
             except ValueError as ve:
                 errors.append(f"{name}: {ve}")
                 continue
-            final_password = password_in or name_based_password(name)
+            final_password = password_in or SCHOOL_DEFAULT_PASSWORD
             if len(final_password) < 6:
                 errors.append(f"{name}: password must be at least 6 characters")
                 continue
@@ -1228,7 +1230,7 @@ async def school_upload_unified(request: Request):
     so the school can share them with families and staff.
     """
     from services.auth import require_school
-    from services.user_provisioning import resolve_username, auto_generate_password, name_based_password
+    from services.user_provisioning import SCHOOL_DEFAULT_PASSWORD, resolve_username, auto_generate_password
     db = get_db()
     school = await require_school(request)
     school_id = school["school_id"]
@@ -1276,13 +1278,13 @@ async def school_upload_unified(request: Request):
             if not existing.get("school_id"):
                 set_fields["school_id"] = school_id
             if not existing.get("password_hash"):
-                pw = name_based_password(name or existing.get("name") or "") if role == "parent" else auto_generate_password()
+                pw = SCHOOL_DEFAULT_PASSWORD if role == "parent" else auto_generate_password()
                 set_fields["password_hash"] = hash_pw(pw)
                 result["credentials"].append({"user_id": uid, "name": existing.get("name") or name, "role": role, "login": email, "password": pw})
             await db.users.update_one({"user_id": uid}, {"$set": set_fields})
         else:
             uid = f"user_{uuid.uuid4().hex[:12]}"
-            pw = name_based_password(name) if role == "parent" else auto_generate_password()
+            pw = SCHOOL_DEFAULT_PASSWORD if role == "parent" else auto_generate_password()
             await db.users.insert_one({
                 "user_id": uid, "email": email, "name": name or email, "role": role,
                 "school_id": school_id, "password_hash": hash_pw(pw),
@@ -1384,7 +1386,7 @@ async def school_upload_unified(request: Request):
                 student_id = existing_student["user_id"]
                 set_fields = {"school_id": school_id, "role": "child", "grade": grade}
                 if not existing_student.get("password_hash"):
-                    pw = spassword or name_based_password(sname)
+                    pw = spassword or SCHOOL_DEFAULT_PASSWORD
                     set_fields["password_hash"] = hash_pw(pw)
                     result["credentials"].append({
                         "user_id": student_id, "name": existing_student.get("name") or sname, "role": "student",
@@ -1397,7 +1399,7 @@ async def school_upload_unified(request: Request):
                 except ValueError as ve:
                     result["errors"].append(f"Row {rownum}: {ve}")
                     continue
-                final_password = spassword or name_based_password(sname)
+                final_password = spassword or SCHOOL_DEFAULT_PASSWORD
                 if len(final_password) < 6:
                     result["errors"].append(f"Row {rownum}: student_password must be at least 6 characters")
                     continue
