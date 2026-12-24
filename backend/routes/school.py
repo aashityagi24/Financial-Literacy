@@ -1291,7 +1291,9 @@ async def school_upload_unified(request: Request):
         key = (teacher_id, class_name.lower())
         if key in classroom_cache:
             return classroom_cache[key]
-        existing = await db.classrooms.find_one({"teacher_id": teacher_id, "name": class_name})
+        query = {"teacher_id": teacher_id, "name": class_name}
+        existing = await db.classrooms.find_one(query) or await db.classrooms.find_one(
+            query, collation={"locale": "en", "strength": 2})
         if existing:
             cid = existing["classroom_id"]
         else:
@@ -1305,6 +1307,17 @@ async def school_upload_unified(request: Request):
             result["classrooms_created"] += 1
         classroom_cache[key] = cid
         return cid
+
+    async def find_child_of_parent(parent_id, name):
+        """Match a student without email/username by name among the parent's children."""
+        links = await db.parent_child_links.find(
+            {"parent_id": parent_id}, {"_id": 0, "child_id": 1}).to_list(length=None)
+        children = await db.users.find({
+            "user_id": {"$in": [link["child_id"] for link in links]},
+            "role": "child", "school_id": school_id,
+        }).to_list(length=None)
+        wanted = " ".join(name.split()).casefold()
+        return next((c for c in children if " ".join((c.get("name") or "").split()).casefold() == wanted), None)
 
     for idx, row in enumerate(rows):
         rownum = idx + 2  # +1 for header, +1 for 1-based
@@ -1342,12 +1355,17 @@ async def school_upload_unified(request: Request):
             teacher_id = await ensure_staff(tname, temail, "teacher")
             classroom_id = await ensure_classroom(teacher_id, cname, grade)
 
-            # 2) Student (create or reuse)
+            # 2) Parent first, so a parent error never leaves an unlinked student behind
+            parent_id = await ensure_staff(pname, pemail, "parent")
+
+            # 3) Student (create or reuse)
             existing_student = None
             if semail:
                 existing_student = await db.users.find_one({"email": semail})
             elif susername:
                 existing_student = await db.users.find_one({"username": susername})
+            else:
+                existing_student = await find_child_of_parent(parent_id, sname)
 
             if existing_student:
                 if existing_student.get("role") and existing_student["role"] != "child":
@@ -1395,7 +1413,7 @@ async def school_upload_unified(request: Request):
                     "login": semail or final_username, "password": final_password,
                 })
 
-            # 3) Enrol student in the classroom
+            # 4) Enrol student in the classroom
             existing_enroll = await db.classroom_students.find_one({
                 "classroom_id": classroom_id, "student_id": student_id,
             })
@@ -1407,8 +1425,7 @@ async def school_upload_unified(request: Request):
                 })
                 result["enrollments"] += 1
 
-            # 4) Parent + link to this student
-            parent_id = await ensure_staff(pname, pemail, "parent")
+            # 5) Link the parent to this student
             existing_link = await db.parent_child_links.find_one({
                 "parent_id": parent_id, "child_id": student_id,
             })
@@ -1420,7 +1437,7 @@ async def school_upload_unified(request: Request):
                 })
                 result["parent_links"] += 1
 
-            # 5) Subscription (granted to the parent, who covers their children)
+            # 6) Subscription (granted to the parent, who covers their children)
             if subscription == "active":
                 granted = await _grant_subscription(db, pemail, pname, sub_dur)
                 if granted:

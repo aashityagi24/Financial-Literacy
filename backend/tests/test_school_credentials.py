@@ -77,3 +77,39 @@ def test_changed_password_hidden(ctx):
 def test_isolation(ctx):
     assert rows(login_school(TAG, "other123")) == {}
     assert requests.get(f"{API}/school/credentials", timeout=30).status_code in (401, 403)
+
+
+def upload(school, **over):
+    row = {"student_name": f"Rey {TAG}", "student_grade": 2, "teacher_name": "Tara Rao",
+           "teacher_email": f"{TAG}t@qa.test", "class_name": f"{TAG} 2A",
+           "parent_name": "Ria Lalwani", "parent_email": f"{TAG}r@qa.test", **over}
+    r = school.post(f"{API}/school/upload/unified", json={"data": [row]}, timeout=60)
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def test_reupload_reuses_student_and_class(ctx):
+    db, school, _ = ctx
+    assert upload(school)["students_created"] == 1
+    before = db.users.find_one({"name": f"Rey {TAG}"})
+    again = upload(school, student_name=f"  rey   {TAG.upper()} ", class_name=f"{TAG} 2a", student_grade=3)
+    assert not again["errors"]
+    for key in ("students_created", "parents_created", "classrooms_created", "enrollments", "parent_links"):
+        assert again[key] == 0, key
+    assert again["credentials"] == []
+    after = db.users.find_one({"user_id": before["user_id"]})
+    assert after["grade"] == 3 and after["password_hash"] == before["password_hash"]
+
+
+def test_same_name_other_parent_and_sibling_stay_separate(ctx):
+    _, school, _ = ctx
+    assert upload(school, parent_email=f"{TAG}x@qa.test")["students_created"] == 1
+    assert upload(school, student_name=f"Sib {TAG}")["students_created"] == 1
+
+
+def test_parent_error_creates_no_student(ctx):
+    db, school, _ = ctx
+    res = upload(school, student_name=f"Orphan {TAG}", parent_email=f"{TAG}t@qa.test")
+    assert res["errors"] and res["students_created"] == 0
+    assert db.users.count_documents({"name": f"Orphan {TAG}"}) == 0
+    assert upload(school, student_name=f"Orphan {TAG}")["parent_links"] == 1

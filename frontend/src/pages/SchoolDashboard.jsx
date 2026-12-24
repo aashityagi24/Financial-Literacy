@@ -958,7 +958,7 @@ export default function SchoolDashboard() {
                 <p className="text-xs text-blue-600 mt-1">Leave student username blank to auto-generate it as firstname_lastname, with password firstname@123 (parents get the same style of password, e.g. parent first name + @123). Teachers get a random password if they don&apos;t have one, so they can sign in with email + password (or Google). All generated logins are shown below after upload and downloadable.</p>
               </div>
               <p className="text-xs text-blue-600 mt-2 pt-2 border-t border-blue-200">
-                First row must contain the headers (use the sample template). Existing users without a school are added to your school; users in another school are skipped with a note.
+                Re-uploading a file updates existing students: they are matched by email, username, or (if both are blank) student name + parent email. First row must contain the headers (use the sample template). Existing users without a school are added to your school; users in another school are skipped with a note.
               </p>
             </div>
 
