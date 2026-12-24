@@ -4,6 +4,7 @@ from pydantic import BaseModel
 from typing import Optional, List
 from datetime import datetime, timezone, timedelta
 import uuid
+import hashlib
 
 from services.content_query import child_visible_content_query
 
@@ -63,6 +64,7 @@ class SavingsGoalCreate(BaseModel):
 async def parent_dashboard(request: Request):
     """Get parent dashboard data"""
     from services.auth import require_parent
+    from services.user_provisioning import SCHOOL_DEFAULT_PASSWORD, name_based_password
     db = get_db()
     parent = await require_parent(request)
     
@@ -112,8 +114,16 @@ async def parent_dashboard(request: Request):
                 "status": "pending"
             })
 
+            stored_hash = child.pop("password_hash", None)
+            default_pw = next((
+                pw for pw in (SCHOOL_DEFAULT_PASSWORD, name_based_password(child.get("name") or ""))
+                if hashlib.sha256(pw.encode()).hexdigest() == stored_hash
+            ), None) if child.get("created_by_school") else None
             children.append({
                 **child,
+                "login_id": child.get("username") or child.get("email"),
+                "login_password": default_pw,
+                "login_password_status": "default" if default_pw else ("custom" if stored_hash else "not_set"),
                 "total_balance": total_balance,
                 "coinquest_balance": coinquest_balance,
                 "my_wallet_balance": my_wallet_balance,

@@ -1182,6 +1182,26 @@ export default function ParentDashboard({ user }) {
                         </button>
                       </div>
                       
+                      {child.login_id && (
+                        <div className="mt-4 pt-4 border-t border-[#1D3557]/20" data-testid={`child-login-details-${child.user_id}`}>
+                          <p className="text-sm font-bold text-[#1D3557] mb-2">{child.name}&apos;s login details</p>
+                          <div className="bg-[#E0FBFC] rounded-xl p-3 text-sm text-[#1D3557] space-y-1">
+                            <div><span className="text-[#3D5A80]">Username / email:</span> <span className="font-mono font-semibold" data-testid={`child-login-id-${child.user_id}`}>{child.login_id}</span></div>
+                            <div>
+                              <span className="text-[#3D5A80]">Password:</span>{' '}
+                              {child.login_password ? (
+                                <span className="font-mono font-semibold" data-testid={`child-login-password-${child.user_id}`}>{child.login_password}</span>
+                              ) : (
+                                <span className="italic text-[#3D5A80]" data-testid={`child-login-password-${child.user_id}`}>Set by your child</span>
+                              )}
+                            </div>
+                            {child.login_password && (
+                              <p className="text-xs text-[#3D5A80]">Your child will be asked to choose a new password the first time they sign in.</p>
+                            )}
+                          </div>
+                        </div>
+                      )}
+
                       {/* Child's Classroom Section */}
                       {classroomInfo?.has_classroom && (
                         <div className="mt-4 pt-4 border-t border-[#1D3557]/20">
