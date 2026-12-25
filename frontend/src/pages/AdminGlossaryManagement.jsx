@@ -102,7 +102,7 @@ export default function AdminGlossaryManagement({ user }) {
   
   const fetchWords = async (silent = false) => {
     try {
-      let url = `${API}/admin/glossary/words?limit=100`;
+      let url = `${API}/admin/glossary/words?limit=0`;
       if (searchQuery) url += `&search=${encodeURIComponent(searchQuery)}`;
       if (categoryFilter && categoryFilter !== 'all') url += `&category=${categoryFilter}`;
       

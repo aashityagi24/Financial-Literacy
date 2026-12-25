@@ -30,7 +30,7 @@ export default function GlossaryPage({ user }) {
   
   const fetchWords = async () => {
     try {
-      let url = `${API}/glossary/words?limit=100`;
+      let url = `${API}/glossary/words?limit=0`;
       if (searchQuery) url += `&search=${encodeURIComponent(searchQuery)}`;
       if (selectedLetter) url += `&letter=${selectedLetter}`;
       if (selectedCategory) url += `&category=${selectedCategory}`;

@@ -63,7 +63,7 @@ async def get_glossary_words(
     letter: Optional[str] = None,
     category: Optional[str] = None,
     grade: Optional[int] = None,
-    limit: int = 50,
+    limit: int = 0,
     skip: int = 0
 ):
     """Get glossary words with optional filters"""
@@ -108,7 +108,7 @@ async def get_glossary_words(
     words = await db.glossary_words.find(
         query, 
         {"_id": 0}
-    ).sort("term", 1).skip(skip).limit(limit).to_list(limit)
+    ).sort("term", 1).skip(skip).limit(limit).to_list(None)
 
     # Merge per-grade overrides on display fields (term stays global)
     override_grade = resolve_user_grade(user, grade)
@@ -193,7 +193,7 @@ async def get_word_of_day(request: Request, grade: Optional[int] = None):
     # Use date as seed for consistent daily word
     today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     
-    words = await db.glossary_words.find(query, {"_id": 0}).to_list(1000)
+    words = await db.glossary_words.find(query, {"_id": 0}).to_list(None)
     if not words:
         return None
     
@@ -215,7 +215,7 @@ async def admin_get_all_words(
     request: Request,
     search: Optional[str] = None,
     category: Optional[str] = None,
-    limit: int = 100,
+    limit: int = 0,
     skip: int = 0
 ):
     """Admin: Get all glossary words"""
@@ -233,7 +233,7 @@ async def admin_get_all_words(
     words = await db.glossary_words.find(
         query, 
         {"_id": 0}
-    ).sort("term", 1).skip(skip).limit(limit).to_list(limit)
+    ).sort("term", 1).skip(skip).limit(limit).to_list(None)
     
     # Get all categories for filter dropdown
     all_categories = await db.glossary_words.distinct("category")

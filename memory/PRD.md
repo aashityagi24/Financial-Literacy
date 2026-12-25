@@ -162,6 +162,7 @@ A gamified financial literacy learning application for children (K-5) with disti
 - **First sign-in password (Dec 2026)**: school students/parents holding a school-issued password (`must_change_password` flag, or hash still equals a default) see `FirstPasswordGate` before anything else and set their own via `PUT /api/auth/first-password`. New sessions are stamped `password_change_required`, which makes other user APIs return 403 until done. Applies to Google sign-in too; teachers and non-school users unaffected.
 - **Admin user list (Dec 2026)**: `GET /api/admin/users` has no row cap; the Users tab draws 100 per page, while filters, select-all and CSV cover every matching user.
 - **One child dashboard design (Dec 2026)**: Grades 4-5 use the same dashboard as Grades K-3 (lesson hero, today's goal, four cards, savings + leaderboard/jobs). My Garden is Grades 1-5 (Grade 4-5 share Grade 3 seeds); Stocks are Grades 6-9 (`services/grade_features.py`, `config/features.js`). Grades 6-9 cannot be selected at sign-up yet, so nobody sees Stocks.
+- **Word Bank (Dec 2026)**: no word cap on the child page, admin page or word of the day (`limit=0` means all).
 - See `CHANGELOG.md` for the full chronological implementation log and `ROADMAP.md` for the prioritized backlog.
 
 ## Performance Architecture (Oct–Nov 2026)
