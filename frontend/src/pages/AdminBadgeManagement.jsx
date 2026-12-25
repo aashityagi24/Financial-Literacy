@@ -8,6 +8,7 @@ import {
   ChevronLeft, Award, Plus, Edit2, Trash2, Save, X, Search, Upload, Image as ImageIcon
 } from 'lucide-react';
 import { Button } from "@/components/ui/button";
+import { BadgeRuleFields, badgeRuleLabel } from '@/components/BadgeRuleFields';
 import { Input } from "@/components/ui/input";
 import { useAdminBackgroundSync } from '@/hooks/useAdminBackgroundSync';
 import {
@@ -55,6 +56,7 @@ export default function AdminBadgeManagement({ user }) {
     category: 'savings',
     points: 10,
     trigger: 'manual',
+    requirement_value: 1,
     is_active: true
   });
   
@@ -149,6 +151,7 @@ export default function AdminBadgeManagement({ user }) {
       category: badge.category,
       points: badge.points,
       trigger: badge.trigger || 'manual',
+      requirement_value: badge.requirement_value || 1,
       is_active: badge.is_active !== false
     });
     setShowEditModal(true);
@@ -163,6 +166,7 @@ export default function AdminBadgeManagement({ user }) {
       category: 'savings',
       points: 10,
       trigger: 'manual',
+    requirement_value: 1,
       is_active: true
     });
   };
@@ -319,6 +323,8 @@ export default function AdminBadgeManagement({ user }) {
               <h3 className="font-bold text-[#1D3557] mb-1">{badge.name}</h3>
               <p className="text-sm text-gray-600 mb-3 line-clamp-2">{badge.description}</p>
               
+              <p className="text-xs text-gray-500 mb-3" data-testid={`badge-rule-${badge.achievement_id}`}>Earned by: {badgeRuleLabel(badge)}</p>
+              
               <div className="flex items-center justify-between text-sm">
                 <span 
                   className="px-2 py-0.5 rounded-full text-white text-xs font-medium"
@@ -446,6 +452,8 @@ export default function AdminBadgeManagement({ user }) {
                 ))}
               </div>
             </div>
+            
+            <BadgeRuleFields formData={formData} setFormData={setFormData} />
             
             <div className="grid grid-cols-2 gap-4">
               <div>
@@ -578,6 +586,8 @@ export default function AdminBadgeManagement({ user }) {
                 ))}
               </div>
             </div>
+            
+            <BadgeRuleFields formData={formData} setFormData={setFormData} />
             
             <div className="grid grid-cols-2 gap-4">
               <div>

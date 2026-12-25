@@ -837,17 +837,8 @@ async def create_charitable_giving(data: CharitableGivingCreate, request: Reques
     
     await db.charitable_giving.insert_one(record)
     
-    # Award achievement for first charitable giving
-    existing_count = await db.charitable_giving.count_documents({"user_id": user["user_id"]})
-    if existing_count == 1:
-        await db.user_achievements.insert_one({
-            "achievement_id": f"achieve_{uuid.uuid4().hex[:12]}",
-            "user_id": user["user_id"],
-            "badge_id": "generous_heart",
-            "name": "Generous Heart",
-            "description": "Made your first charitable contribution!",
-            "earned_at": datetime.now(timezone.utc).isoformat()
-        })
+    from routes.achievements import award_progress_badges
+    await award_progress_badges(db, user["user_id"])
     
     return {"message": "Charitable giving recorded!", "record_id": record_id, "total_value": total_value}
 

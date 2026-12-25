@@ -647,7 +647,7 @@ async def get_admin_stats(request: Request):
             "parents": await db.users.count_documents({"role": "parent"}),
             "teachers": await db.users.count_documents({"role": "teacher"}),
             "admins": await db.users.count_documents({"role": "admin"}),
-            "schools": await db.users.count_documents({"role": "school"})
+            "schools": await db.schools.count_documents({})
         },
         "content": {
             "topics": await db.content_topics.count_documents({"parent_id": None}),
@@ -662,13 +662,16 @@ async def get_admin_stats(request: Request):
             "quizzes": await db.quizzes.count_documents({})
         },
         "store": {
-            "items": await db.store_items.count_documents({}),
+            "items": await db.admin_store_items.count_documents({}),
             "purchases": await db.purchases.count_documents({})
         },
         "investments": {
             "plants": await db.investment_plants.count_documents({}),
             "stocks": await db.investment_stocks.count_documents({}),
-            "farms": await db.farms.count_documents({})
+            "farms": len(await db.farm_plots.distinct("user_id"))
+        },
+        "engagement": {
+            "content_completed": await db.user_content_progress.count_documents({"completed": True})
         },
         "quests": await db.new_quests.count_documents({"creator_type": "admin"}),
         "classrooms": await db.classrooms.count_documents({})

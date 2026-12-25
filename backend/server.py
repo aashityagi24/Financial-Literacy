@@ -1872,6 +1872,8 @@ async def startup_scheduler():
     from services.grade_features import migrate_garden_and_stock_grades, migrate_words_to_grade_9
     await migrate_garden_and_stock_grades(db)
     await migrate_words_to_grade_9(db)
+    from services.badge_rules import migrate_manual_badges
+    await migrate_manual_badges(db)
 
     # Migrate "giving" accounts to "gifting"
     result = await db.wallet_accounts.update_many(

@@ -26,16 +26,6 @@ export default function AchievementsPage({ user }) {
     }
   };
   
-  const handleClaim = async (achievementId) => {
-    try {
-      const response = await axios.post(`${API}/achievements/${achievementId}/claim`);
-      toast.success(`Badge claimed! Earned ${response.data.points_earned} points!`);
-      fetchAchievements();
-    } catch (error) {
-      toast.error(error.response?.data?.detail || 'Failed to claim badge');
-    }
-  };
-  
   const categoryColors = {
     savings: '#06D6A0',
     investing: '#3D5A80',
@@ -188,8 +178,8 @@ export default function AchievementsPage({ user }) {
             <li>• <strong>Savings badges:</strong> Save ₹ in your piggy bank</li>
             <li>• <strong>Investing badges:</strong> Grow your investments</li>
             <li>• <strong>Learning badges:</strong> Complete educational quests</li>
-            <li>• <strong>Streak badges:</strong> Log in every day</li>
-            <li>• <strong>Giving badges:</strong> Donate to your giving jar</li>
+            <li>• <strong>Streak badges:</strong> Finish a lesson every day</li>
+            <li>• <strong>Giving badges:</strong> Give to charity or a friend</li>
           </ul>
         </div>
       </main>

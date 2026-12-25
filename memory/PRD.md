@@ -165,6 +165,9 @@ A gamified financial literacy learning application for children (K-5) with disti
 - **Word Bank (Dec 2026)**: no word cap on the child page, admin page or word of the day (`limit=0` means all).
 - **Grades up to 9 (Dec 2026)**: every grade picker and check allows K-9 (sign-up, parent, school, teacher, admin). Existing lessons, quests and store items keep their K-5 ranges (words that reached Grade 5 were extended to 9 by a one-time startup migration); Grades 6-9 see "Lessons coming soon!" until content is added. Public pages still say KG to Class 5.
 - **Stock save fix (Dec 2026)**: admin stock create/update now store ticker, base price, min purchase, story, risk and dividend. Known gap: stock category emoji and most stock-news fields are still dropped on save, and applying news has no effect.
+- **Automatic badges (Dec 2026)**: target badges use `services/badge_rules.py` (`trigger` + `requirement_value`), editable in admin Badge Management; checked after each action and when badges are opened. The unchecked claim endpoint was removed.
+- **Admin stats (Dec 2026)**: schools, store items, farms and completions count the live collections.
+- **Subscriptions**: `is_active` is the admin on/off switch, not expiry; every access check also requires `end_date` in the future.
 - See `CHANGELOG.md` for the full chronological implementation log and `ROADMAP.md` for the prioritized backlog.
 
 ## Performance Architecture (Oct–Nov 2026)

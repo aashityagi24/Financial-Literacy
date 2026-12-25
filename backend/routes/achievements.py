@@ -5,6 +5,10 @@ from typing import Optional
 import uuid
 import logging
 
+from pymongo.errors import DuplicateKeyError
+
+from services.badge_rules import PROGRESS_RULES
+
 logger = logging.getLogger(__name__)
 
 _db = None
@@ -63,42 +67,10 @@ async def get_achievements(request: Request):
     db = get_db()
     user = await get_current_user(request)
     
+    if user.get("role") == "child":
+        await award_progress_badges(db, user["user_id"])
     badges = await get_all_badges_with_user_status(db, user["user_id"])
     return badges
-
-@router.post("/achievements/{achievement_id}/claim")
-async def claim_achievement(achievement_id: str, request: Request):
-    """Claim an earned achievement"""
-    from services.auth import get_current_user
-    db = get_db()
-    user = await get_current_user(request)
-    
-    existing = await db.user_achievements.find_one({
-        "user_id": user["user_id"],
-        "achievement_id": achievement_id
-    })
-    
-    if existing:
-        raise HTTPException(status_code=400, detail="Achievement already claimed")
-    
-    achievement = await db.achievements.find_one({"achievement_id": achievement_id}, {"_id": 0})
-    if not achievement:
-        raise HTTPException(status_code=404, detail="Achievement not found")
-    
-    ua_doc = {
-        "id": f"ua_{uuid.uuid4().hex[:12]}",
-        "user_id": user["user_id"],
-        "achievement_id": achievement_id,
-        "earned_at": datetime.now(timezone.utc).isoformat()
-    }
-    await db.user_achievements.insert_one(ua_doc)
-    
-    await db.wallet_accounts.update_one(
-        {"user_id": user["user_id"], "account_type": "spending"},
-        {"$inc": {"balance": achievement["points"]}}
-    )
-    
-    return {"message": "Achievement claimed", "points_earned": achievement["points"]}
 
 @router.get("/streak")
 async def get_streak(request: Request):
@@ -199,6 +171,8 @@ async def advance_daily_streak(db, user: dict) -> Optional[dict]:
         "description": f"Day {current_streak} streak reward!" + (" (5-day bonus!)" if current_streak % 5 == 0 else ""),
         "created_at": datetime.now(timezone.utc).isoformat()
     })
+
+    await award_progress_badges(db, user["user_id"])
 
     return {"streak": current_streak, "reward": reward_coins}
 
@@ -344,35 +318,45 @@ FIRST_TIME_BADGES = [
 ]
 
 async def award_badge(db, user_id: str, trigger: str):
-    """Award a badge to a user if they haven't earned it yet - ONLY for admin-created badges"""
-    # Only look for badges in database (admin-created only)
-    badge = await db.achievements.find_one({"trigger": trigger}, {"_id": 0})
-    
-    # If badge doesn't exist in DB (not created by admin), don't award anything
-    if not badge:
+    """Award any active badge tied to this event or to a target the user has now reached."""
+    first = None
+    for badge in await db.achievements.find({"trigger": trigger, "is_active": {"$ne": False}}, {"_id": 0}).to_list(None):
+        first = await _grant_badge(db, user_id, badge) or first
+    return first or await award_progress_badges(db, user_id)
+
+
+async def award_progress_badges(db, user_id: str):
+    """Award every badge whose target the user has reached. Returns the first new one."""
+    badges = await db.achievements.find(
+        {"trigger": {"$in": list(PROGRESS_RULES)}, "is_active": {"$ne": False}}, {"_id": 0}
+    ).to_list(None)
+    earned = set(await db.user_achievements.distinct("achievement_id", {"user_id": user_id}))
+    first, progress = None, {}
+    for badge in badges:
+        if badge["achievement_id"] in earned:
+            continue
+        rule = badge["trigger"]
+        if rule not in progress:
+            progress[rule] = await PROGRESS_RULES[rule](db, user_id)
+        if progress[rule] >= (badge.get("requirement_value") or 1):
+            first = await _grant_badge(db, user_id, badge) or first
+    return first
+
+
+async def _grant_badge(db, user_id: str, badge: dict):
+    """Give one badge and its points, once per user."""
+    if await db.user_achievements.find_one({"user_id": user_id, "achievement_id": badge["achievement_id"]}):
         return None
-    
-    # Check if badge is active
-    if not badge.get("is_active", True):
+    try:
+        await db.user_achievements.insert_one({
+            "_id": f"{user_id}:{badge['achievement_id']}",
+            "id": f"ua_{uuid.uuid4().hex[:12]}",
+            "user_id": user_id,
+            "achievement_id": badge["achievement_id"],
+            "earned_at": datetime.now(timezone.utc).isoformat()
+        })
+    except DuplicateKeyError:
         return None
-    
-    # Check if user already has this badge
-    existing = await db.user_achievements.find_one({
-        "user_id": user_id,
-        "achievement_id": badge["achievement_id"]
-    })
-    
-    if existing:
-        return None  # Already has badge
-    
-    # Award the badge
-    ua_doc = {
-        "id": f"ua_{uuid.uuid4().hex[:12]}",
-        "user_id": user_id,
-        "achievement_id": badge["achievement_id"],
-        "earned_at": datetime.now(timezone.utc).isoformat()
-    }
-    await db.user_achievements.insert_one(ua_doc)
     
     # Award bonus points
     await db.wallet_accounts.update_one(
@@ -433,6 +417,8 @@ async def get_user_badges(request: Request):
     db = get_db()
     user = await get_current_user(request)
     
+    if user.get("role") == "child":
+        await award_progress_badges(db, user["user_id"])
     badges = await get_all_badges_with_user_status(db, user["user_id"])
     
     earned_count = len([b for b in badges if b.get("earned")])
@@ -483,6 +469,7 @@ async def admin_create_badge(request: Request):
         "category": body["category"],
         "points": int(body["points"]),
         "trigger": body.get("trigger", "manual"),
+        "requirement_value": body.get("requirement_value") or 1,
         "image_url": body.get("image_url", ""),
         "is_active": body.get("is_active", True),
         "created_at": datetime.now(timezone.utc).isoformat()
@@ -507,7 +494,7 @@ async def admin_update_badge(badge_id: str, request: Request):
         raise HTTPException(status_code=404, detail="Badge not found")
     
     update_fields = {}
-    allowed_fields = ["name", "description", "icon", "image_url", "category", "points", "trigger", "is_active"]
+    allowed_fields = ["name", "description", "icon", "image_url", "category", "points", "trigger", "requirement_value", "is_active"]
     
     for field in allowed_fields:
         if field in body:
