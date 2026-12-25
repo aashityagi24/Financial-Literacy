@@ -390,9 +390,13 @@ export default function AdminStockManagement() {
                               setEditingStock(stock); 
                               setStockForm({
                                 ...stock,
-                                base_price: stock.base_price?.toString(),
+                                ticker: stock.ticker || '',
+                                what_they_do: stock.what_they_do || '',
+                                why_price_changes: stock.why_price_changes || '',
+                                risk_level: stock.risk_level || 'medium',
+                                base_price: (stock.base_price ?? stock.current_price)?.toString(),
                                 volatility: (stock.volatility * 100).toString(),
-                                min_lot_size: stock.min_lot_size?.toString(),
+                                min_lot_size: stock.min_lot_size?.toString() || '1',
                                 dividend_yield: stock.dividend_yield?.toString() || '0'
                               }); 
                               setShowStockForm(true); 

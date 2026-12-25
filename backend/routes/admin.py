@@ -1077,13 +1077,19 @@ async def admin_create_investment_stock(request: Request):
     await db.investment_stocks.insert_one({
         "stock_id": stock_id,
         "name": body.get("name"),
-        "symbol": body.get("symbol"),
+        "ticker": body.get("ticker"),
         "description": body.get("description", ""),
         "category_id": body.get("category_id"),
-        "current_price": body.get("current_price", 100),
-        "min_price": body.get("min_price", 50),
-        "max_price": body.get("max_price", 200),
+        "base_price": body.get("base_price", 100),
+        "current_price": body.get("current_price", body.get("base_price", 100)),
+        "min_price": body.get("min_price", 1),
+        "max_price": body.get("max_price", 1000),
         "volatility": body.get("volatility", 0.1),
+        "min_lot_size": body.get("min_lot_size", 1),
+        "what_they_do": body.get("what_they_do", ""),
+        "why_price_changes": body.get("why_price_changes", ""),
+        "risk_level": body.get("risk_level", "medium"),
+        "dividend_yield": body.get("dividend_yield", 0),
         "trend": body.get("trend", 0),
         "logo_url": body.get("logo_url"),
         "min_grade": body.get("min_grade", 6),
@@ -1101,9 +1107,15 @@ async def admin_update_investment_stock(stock_id: str, request: Request):
     await require_admin(request)
     body = await request.json()
     
-    fields = ["name", "symbol", "description", "category_id", "current_price", "min_price", "max_price", 
+    fields = ["name", "ticker", "description", "category_id", "base_price", "current_price", "min_price", "max_price",
+              "min_lot_size", "what_they_do", "why_price_changes", "risk_level", "dividend_yield",
               "volatility", "trend", "logo_url", "min_grade", "max_grade", "is_active"]
     update = {k: v for k, v in body.items() if k in fields}
+    if update.get("base_price"):
+        # Stocks saved before base_price was stored were stuck at a default price of 100
+        broken = await db.investment_stocks.find_one({"stock_id": stock_id, "base_price": None}, {"_id": 1})
+        if broken:
+            update.update(current_price=update["base_price"], min_price=1, max_price=1000)
     await db.investment_stocks.update_one({"stock_id": stock_id}, {"$set": update})
     return {"message": "Stock updated"}
 
