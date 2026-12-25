@@ -1,4 +1,5 @@
 """Authentication routes"""
+from services.subscription_access import find_active_subscription
 from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel
@@ -522,16 +523,7 @@ async def google_callback(request: Request, response: Response, code: str = None
     _user_role = user.get("role")
     if _user_role not in ["admin", "teacher"] and not user.get("school_id"):
         if _user_role in ["parent", "child", None]:
-            _now = datetime.now(timezone.utc).isoformat()
-            _sub = await db.subscriptions.find_one({
-                "$or": [
-                    {"parent_emails": email.lower()},
-                    {"child_user_ids": user.get("user_id", "")}
-                ],
-                "payment_status": "completed",
-                "is_active": True,
-                "end_date": {"$gt": _now}
-            })
+            _sub = await find_active_subscription(user, db)
             if not _sub:
                 _fe = _get_frontend_origin(request, state)
                 return RedirectResponse(url=f"{_fe}/?no_subscription=true", status_code=302)
@@ -678,16 +670,7 @@ async def create_session(request: Request, response: Response):
     _user_role = user.get("role")
     if _user_role not in ["admin", "teacher"] and not user.get("school_id"):
         if _user_role in ["parent", "child", None]:
-            _now = datetime.now(timezone.utc).isoformat()
-            _sub = await db.subscriptions.find_one({
-                "$or": [
-                    {"parent_emails": email.lower()},
-                    {"child_user_ids": user.get("user_id", "")}
-                ],
-                "payment_status": "completed",
-                "is_active": True,
-                "end_date": {"$gt": _now}
-            })
+            _sub = await find_active_subscription(user, db)
             if not _sub:
                 raise HTTPException(status_code=403, detail="Your subscription has expired or is inactive. Please purchase a plan to continue.")
     
@@ -756,20 +739,7 @@ async def get_me(request: Request):
         # Admin-flagged test users bypass subscription gating
         user["subscription_status"] = "active"
     elif role in ["parent", "child", None]:
-        now = datetime.now(timezone.utc).isoformat()
-        email = user.get("email", "").lower()
-        user_id = user.get("user_id", "")
-        
-        # Check by parent email or child user_id
-        sub = await db.subscriptions.find_one({
-            "$or": [
-                {"parent_emails": email},
-                {"child_user_ids": user_id}
-            ],
-            "payment_status": "completed",
-            "is_active": True,
-            "end_date": {"$gt": now}
-        }, {"_id": 0, "subscription_id": 1, "end_date": 1, "plan_type": 1, "num_children": 1, "num_parents": 1})
+        sub = await find_active_subscription(user, db)
         
         if sub:
             user["subscription_status"] = "active"

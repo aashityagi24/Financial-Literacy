@@ -168,6 +168,7 @@ A gamified financial literacy learning application for children (K-5) with disti
 - **Automatic badges (Dec 2026)**: target badges use `services/badge_rules.py` (`trigger` + `requirement_value`), editable in admin Badge Management; checked after each action and when badges are opened. The unchecked claim endpoint was removed.
 - **Admin stats (Dec 2026)**: schools, store items, farms and completions count the live collections.
 - **Subscriptions**: `is_active` is the admin on/off switch, not expiry; every access check also requires `end_date` in the future.
+- **Child access (Dec 2026)**: a child is active when any linked parent has an active base plan (`services/subscription_access.py`), used by `/auth/me` and Google sign-in.
 - See `CHANGELOG.md` for the full chronological implementation log and `ROADMAP.md` for the prioritized backlog.
 
 ## Performance Architecture (Oct–Nov 2026)
