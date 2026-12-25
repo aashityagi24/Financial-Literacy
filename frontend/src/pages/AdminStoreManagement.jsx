@@ -638,6 +638,10 @@ export default function AdminStoreManagement({ user }) {
                     <SelectItem value="3">Grade 3</SelectItem>
                     <SelectItem value="4">Grade 4</SelectItem>
                     <SelectItem value="5">Grade 5</SelectItem>
+                    <SelectItem value="6">Grade 6</SelectItem>
+                    <SelectItem value="7">Grade 7</SelectItem>
+                    <SelectItem value="8">Grade 8</SelectItem>
+                    <SelectItem value="9">Grade 9</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -655,6 +659,10 @@ export default function AdminStoreManagement({ user }) {
                     <SelectItem value="3">Grade 3</SelectItem>
                     <SelectItem value="4">Grade 4</SelectItem>
                     <SelectItem value="5">Grade 5</SelectItem>
+                    <SelectItem value="6">Grade 6</SelectItem>
+                    <SelectItem value="7">Grade 7</SelectItem>
+                    <SelectItem value="8">Grade 8</SelectItem>
+                    <SelectItem value="9">Grade 9</SelectItem>
                   </SelectContent>
                 </Select>
               </div>

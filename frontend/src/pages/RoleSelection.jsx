@@ -25,6 +25,10 @@ export default function RoleSelection({ user, setUser }) {
     { value: 3, label: 'Grade 3', age: '8-9 years' },
     { value: 4, label: 'Grade 4', age: '9-10 years' },
     { value: 5, label: 'Grade 5', age: '10-11 years' },
+    { value: 6, label: 'Grade 6', age: '11-12 years' },
+    { value: 7, label: 'Grade 7', age: '12-13 years' },
+    { value: 8, label: 'Grade 8', age: '13-14 years' },
+    { value: 9, label: 'Grade 9', age: '14-15 years' },
   ];
   
   const handleRoleSelect = (role) => {

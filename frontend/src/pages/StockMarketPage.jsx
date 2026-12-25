@@ -240,13 +240,13 @@ export default function StockMarketPage({ user }) {
       <main className="container mx-auto px-4 py-6">
         <Tabs value={activeTab} onValueChange={setActiveTab}>
           <TabsList className="bg-[#1F2937] border border-gray-700 mb-6 p-1">
-            <TabsTrigger value="market" className="text-base px-6 py-3 data-[state=active]:bg-[#10B981] data-[state=active]:text-white">
+            <TabsTrigger value="market" className="text-gray-300 text-base px-6 py-3 data-[state=active]:bg-[#10B981] data-[state=active]:text-white">
               <TrendingUp className="w-5 h-5 mr-2" /> Market
             </TabsTrigger>
-            <TabsTrigger value="portfolio" className="text-base px-6 py-3 data-[state=active]:bg-[#10B981] data-[state=active]:text-white">
+            <TabsTrigger value="portfolio" className="text-gray-300 text-base px-6 py-3 data-[state=active]:bg-[#10B981] data-[state=active]:text-white">
               <BarChart3 className="w-5 h-5 mr-2" /> Portfolio
             </TabsTrigger>
-            <TabsTrigger value="news" className="text-base px-6 py-3 data-[state=active]:bg-[#10B981] data-[state=active]:text-white">
+            <TabsTrigger value="news" className="text-gray-300 text-base px-6 py-3 data-[state=active]:bg-[#10B981] data-[state=active]:text-white">
               <Newspaper className="w-5 h-5 mr-2" /> News
             </TabsTrigger>
           </TabsList>

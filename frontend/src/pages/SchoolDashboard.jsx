@@ -972,7 +972,7 @@ export default function SchoolDashboard() {
               </div>
               <div className="text-sm text-blue-700 space-y-1">
                 <p><strong>One row per student.</strong> Each row also carries the student's teacher, class and parent — everything is created and linked in one go.</p>
-                <p className="mt-1"><strong>Required:</strong> <code className="bg-blue-100 px-1 rounded">student_name</code>, <code className="bg-blue-100 px-1 rounded">student_grade</code> (0-5), <code className="bg-blue-100 px-1 rounded">teacher_name</code>, <code className="bg-blue-100 px-1 rounded">teacher_email</code>, <code className="bg-blue-100 px-1 rounded">class_name</code>, <code className="bg-blue-100 px-1 rounded">parent_name</code>, <code className="bg-blue-100 px-1 rounded">parent_email</code></p>
+                <p className="mt-1"><strong>Required:</strong> <code className="bg-blue-100 px-1 rounded">student_name</code>, <code className="bg-blue-100 px-1 rounded">student_grade</code> (0-9), <code className="bg-blue-100 px-1 rounded">teacher_name</code>, <code className="bg-blue-100 px-1 rounded">teacher_email</code>, <code className="bg-blue-100 px-1 rounded">class_name</code>, <code className="bg-blue-100 px-1 rounded">parent_name</code>, <code className="bg-blue-100 px-1 rounded">parent_email</code></p>
                 <p className="mt-1"><strong>Optional:</strong> <code className="bg-blue-100 px-1 rounded">student_email</code>, <code className="bg-blue-100 px-1 rounded">student_username</code>, <code className="bg-blue-100 px-1 rounded">student_password</code>, <code className="bg-blue-100 px-1 rounded">subscription</code> (active), <code className="bg-blue-100 px-1 rounded">subscription_duration</code> (1_day / 1_week / 1_month)</p>
                 <p className="text-xs text-blue-600 mt-1">Leave student username blank to auto-generate it as firstname_lastname, with password coinquest@123 (parents get the same password). Students and parents choose their own password the first time they sign in. Teachers get a random password if they don&apos;t have one, so they can sign in with email + password (or Google). All generated logins are shown below after upload and downloadable.</p>
               </div>
@@ -1281,6 +1281,10 @@ export default function SchoolDashboard() {
                       <SelectItem value="3">3rd Grade</SelectItem>
                       <SelectItem value="4">4th Grade</SelectItem>
                       <SelectItem value="5">5th Grade</SelectItem>
+                      <SelectItem value="6">6th Grade</SelectItem>
+                      <SelectItem value="7">7th Grade</SelectItem>
+                      <SelectItem value="8">8th Grade</SelectItem>
+                      <SelectItem value="9">9th Grade</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>

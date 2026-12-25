@@ -450,6 +450,7 @@ async def get_next_lesson(request: Request):
             apply_grade_overrides(t, filter_grade)
 
     previous_topic_completed = True
+    has_lessons = False
 
     for topic in parent_topics:
         topic_id = topic["topic_id"]
@@ -483,6 +484,7 @@ async def get_next_lesson(request: Request):
             )
             if subtopic_content:
                 topic_has_content = True
+                has_lessons = True
 
             subtopic_unlocked = True if test_mode else previous_subtopic_completed
 
@@ -520,6 +522,7 @@ async def get_next_lesson(request: Request):
     return {
         "content_id": None,
         "all_done": True,
+        "has_lessons": has_lessons,
         "completed_today": completed_today,
         "daily_goal": daily_goal,
     }

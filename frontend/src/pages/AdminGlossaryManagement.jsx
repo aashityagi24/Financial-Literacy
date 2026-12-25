@@ -43,7 +43,7 @@ const CATEGORIES = [
   { value: 'banking', label: 'Banking' },
 ];
 
-const gradeLabels = ['Kindergarten', '1st Grade', '2nd Grade', '3rd Grade', '4th Grade', '5th Grade'];
+const gradeLabels = ['Kindergarten', '1st Grade', '2nd Grade', '3rd Grade', '4th Grade', '5th Grade', '6th Grade', '7th Grade', '8th Grade', '9th Grade'];
 
 // Grades that support per-grade overrides in the admin UI.
 // (User-facing grades are K/1/2, matching the platform config.)

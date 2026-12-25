@@ -21,7 +21,7 @@ const CONTENT_TYPE_ICONS = {
   discussion: { icon: MessagesSquare, color: 'text-pink-600', bg: 'bg-pink-100' },
 };
 
-const gradeLabels = ['Kindergarten', '1st Grade', '2nd Grade', '3rd Grade', '4th Grade', '5th Grade'];
+const gradeLabels = ['Kindergarten', '1st Grade', '2nd Grade', '3rd Grade', '4th Grade', '5th Grade', '6th Grade', '7th Grade', '8th Grade', '9th Grade'];
 
 export default function LearnPage({ user }) {
   const navigate = useNavigate();

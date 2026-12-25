@@ -346,7 +346,7 @@ async def sell_stock(request: Request):
     user = await get_current_user(request)
     
     if not is_market_open():
-        raise HTTPException(status_code=400, detail="Market is closed! Trading hours: 9 AM - 4 PM IST")
+        raise HTTPException(status_code=400, detail="Market is closed! Trading hours: 7 AM - 5 PM IST")
     
     body = await request.json()
     stock_id = body.get("stock_id")

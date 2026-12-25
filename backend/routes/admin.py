@@ -302,7 +302,7 @@ async def update_user_role(user_id: str, request: Request):
 
 @router.put("/users/{user_id}/grade")
 async def update_user_grade(user_id: str, request: Request):
-    """Update user grade (K=0, 1-5)"""
+    """Update user grade (K=0, 1-9)"""
     from services.auth import require_admin
     db = get_db()
     await require_admin(request)
@@ -310,8 +310,8 @@ async def update_user_grade(user_id: str, request: Request):
     body = await request.json()
     new_grade = body.get("grade")
     
-    if new_grade is not None and (not isinstance(new_grade, int) or new_grade < 0 or new_grade > 5):
-        raise HTTPException(status_code=400, detail="Grade must be 0 (K) through 5")
+    if new_grade is not None and (not isinstance(new_grade, int) or new_grade < 0 or new_grade > 9):
+        raise HTTPException(status_code=400, detail="Grade must be 0 (K) through 9")
     
     result = await db.users.update_one(
         {"user_id": user_id},

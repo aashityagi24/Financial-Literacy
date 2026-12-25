@@ -26,7 +26,7 @@ export default function Dashboard({ user, setUser }) {
   const [gardenSummary, setGardenSummary] = useState({ planted: 0, thirsty: 0, total: 0 });
   const showAnimations = useFirstVisitAnimation('dashboard');
   
-  const gradeNames = ['Starter', 'Grade 1', 'Grade 2', 'Grade 3', 'Grade 4', 'Grade 5'];
+  const gradeNames = ['Starter', 'Grade 1', 'Grade 2', 'Grade 3', 'Grade 4', 'Grade 5', 'Grade 6', 'Grade 7', 'Grade 8', 'Grade 9'];
   const LESSON_TYPE_EMOJI = { worksheet: '📝', activity: '🎮', book: '📖', workbook: '📓', video: '🎬' };
   
   // Redirect non-child users to their respective dashboards
@@ -160,7 +160,7 @@ export default function Dashboard({ user, setUser }) {
       if (gardenSummary.thirsty > 0) return `${gardenSummary.thirsty} plant${gardenSummary.thirsty > 1 ? 's' : ''} thirsty`;
       return 'All plants happy';
     }
-    return investingBalance > 0 ? `₹${investingBalance.toFixed(0)} invested` : 'Watch it grow';
+    return investingBalance > 0 ? `${investingBalance.toFixed(0)} XP to invest` : 'Watch it grow';
   };
   
   // Picks a real, fitting emoji for a paid job based on its activity name
@@ -372,9 +372,9 @@ export default function Dashboard({ user, setUser }) {
                   </div>
                   <div>
                     <h2 className="text-2xl font-bold text-white mb-1" style={{ fontFamily: 'Fredoka' }} data-testid="next-lesson-title">
-                      You've completed everything!
+                      {nextLesson?.has_lessons === false ? 'Lessons coming soon!' : "You've completed everything!"}
                     </h2>
-                    <p className="text-sm text-white/70 mb-4">New lessons coming soon — great job learning!</p>
+                    <p className="text-sm text-white/70 mb-4">{nextLesson?.has_lessons === false ? "We're getting your lessons ready. Try a quest while you wait!" : 'New lessons coming soon — great job learning!'}</p>
                     <Link
                       to="/learn"
                       data-testid="start-next-lesson-btn"
