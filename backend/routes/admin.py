@@ -1,4 +1,5 @@
 """Admin routes - User management, stats, content administration"""
+from zoneinfo import ZoneInfo
 from fastapi import APIRouter, HTTPException, Request, UploadFile, File
 from pydantic import BaseModel
 from typing import Optional, List, Dict, Any
@@ -18,6 +19,8 @@ def get_db():
     if _db is None:
         raise RuntimeError("Database not initialized")
     return _db
+
+IST = ZoneInfo("Asia/Kolkata")
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
@@ -1188,6 +1191,15 @@ async def admin_get_stock_news(request: Request):
     await require_admin(request)
     return await db.stock_news.find({}, {"_id": 0}).sort("created_at", -1).to_list(100)
 
+# Every field the news form sends, with the value used when it is left out
+STOCK_NEWS_FIELDS = {
+    "title": "", "description": "", "category_id": None, "stock_id": None,
+    "impact_type": "neutral", "impact_percent": 0, "effective_date": None,
+    "is_prediction": False, "prediction_accuracy": None,
+    "prediction_target_price": None, "prediction_target_date": None,
+    "is_active": True,
+}
+
 @router.post("/stock-news")
 async def admin_create_stock_news(request: Request):
     """Create stock news"""
@@ -1197,14 +1209,12 @@ async def admin_create_stock_news(request: Request):
     body = await request.json()
     
     news_id = f"news_{uuid.uuid4().hex[:12]}"
+    news = {k: body.get(k, default) for k, default in STOCK_NEWS_FIELDS.items()}
+    news["effective_date"] = news["effective_date"] or datetime.now(IST).strftime("%Y-%m-%d")
     await db.stock_news.insert_one({
+        **news,
         "news_id": news_id,
-        "title": body.get("title"),
-        "content": body.get("content", ""),
-        "stock_id": body.get("stock_id"),
-        "category_id": body.get("category_id"),
-        "impact": body.get("impact", 0),
-        "is_active": body.get("is_active", True),
+        "is_applied": False,
         "created_at": datetime.now(timezone.utc).isoformat()
     })
     return {"message": "News created", "news_id": news_id}
@@ -1217,7 +1227,7 @@ async def admin_update_stock_news(news_id: str, request: Request):
     await require_admin(request)
     body = await request.json()
     
-    update = {k: v for k, v in body.items() if k in ["title", "content", "stock_id", "category_id", "impact", "is_active"]}
+    update = {k: v for k, v in body.items() if k in STOCK_NEWS_FIELDS}
     await db.stock_news.update_one({"news_id": news_id}, {"$set": update})
     return {"message": "News updated"}
 
@@ -1242,24 +1252,40 @@ async def admin_apply_stock_news(news_id: str, request: Request):
     if not news:
         raise HTTPException(status_code=404, detail="News not found")
     
-    impact = news.get("impact", 0)
-    stock_id = news.get("stock_id")
+    if news.get("is_applied"):
+        raise HTTPException(status_code=400, detail="This news has already been applied")
     
-    if stock_id:
-        stock = await db.investment_stocks.find_one({"stock_id": stock_id})
-        if stock:
-            new_price = max(1, stock["current_price"] * (1 + impact / 100))
-            await db.investment_stocks.update_one(
-                {"stock_id": stock_id},
-                {"$set": {"current_price": round(new_price, 2)}}
-            )
+    percent = abs(news.get("impact_percent") or 0)
+    direction = {"positive": 1, "negative": -1}.get(news.get("impact_type"), 0)
+    if not percent or not direction:
+        raise HTTPException(status_code=400, detail="This news has no positive or negative impact to apply")
+    
+    # One stock, else one industry, else every stock
+    query = {"is_active": {"$ne": False}}
+    if news.get("stock_id"):
+        query["stock_id"] = news["stock_id"]
+    elif news.get("category_id"):
+        query["category_id"] = news["category_id"]
+    
+    now = datetime.now(timezone.utc).isoformat()
+    stocks = await db.investment_stocks.find(query, {"_id": 0, "stock_id": 1, "current_price": 1}).to_list(None)
+    for stock in stocks:
+        price = round(max(1, stock["current_price"] * (1 + direction * percent / 100)), 2)
+        entry = {"date": datetime.now(IST).strftime("%Y-%m-%d"), "price": price, "close_price": price, "timestamp": now}
+        await db.investment_stocks.update_one(
+            {"stock_id": stock["stock_id"]},
+            {
+                "$set": {"current_price": price, "last_price_update": now},
+                "$push": {"price_history": {"$each": [entry], "$slice": -30}}
+            }
+        )
     
     await db.stock_news.update_one(
         {"news_id": news_id},
-        {"$set": {"applied": True, "applied_at": datetime.now(timezone.utc).isoformat()}}
+        {"$set": {"is_applied": True, "applied_at": now}}
     )
     
-    return {"message": "News impact applied"}
+    return {"message": f"News applied to {len(stocks)} stock{'' if len(stocks) == 1 else 's'}"}
 
 # ============== ADMIN QUIZ, BOOK, ACTIVITY MANAGEMENT ==============
 

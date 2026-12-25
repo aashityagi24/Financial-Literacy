@@ -1,6 +1,6 @@
 """Stock market routes - Grade 6-9 detailed trading"""
 from fastapi import APIRouter, HTTPException, Request
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import uuid
 import pytz
 
@@ -439,8 +439,12 @@ async def get_stock_news(request: Request):
     db = get_db()
     await get_current_user(request)
     
+    tomorrow = (datetime.now(pytz.timezone("Asia/Kolkata")) + timedelta(days=1)).strftime("%Y-%m-%d")
     news = await db.stock_news.find(
-        {},
+        {
+            "is_active": {"$ne": False},
+            "$or": [{"effective_date": {"$lt": tomorrow}}, {"effective_date": None}]
+        },
         {"_id": 0}
     ).sort("created_at", -1).to_list(20)
     

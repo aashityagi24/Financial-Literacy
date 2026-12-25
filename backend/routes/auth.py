@@ -522,7 +522,8 @@ async def google_callback(request: Request, response: Response, code: str = None
     # --- Subscription gate for D2C users (Google OAuth) ---
     _user_role = user.get("role")
     if _user_role not in ["admin", "teacher"] and not user.get("school_id"):
-        if _user_role in ["parent", "child", None]:
+        # Children sign in either way; the app shows them an "ask your parent" screen
+        if _user_role in ["parent", None]:
             _sub = await find_active_subscription(user, db)
             if not _sub:
                 _fe = _get_frontend_origin(request, state)
@@ -669,7 +670,8 @@ async def create_session(request: Request, response: Response):
     # Subscription gate for D2C users
     _user_role = user.get("role")
     if _user_role not in ["admin", "teacher"] and not user.get("school_id"):
-        if _user_role in ["parent", "child", None]:
+        # Children sign in either way; the app shows them an "ask your parent" screen
+        if _user_role in ["parent", None]:
             _sub = await find_active_subscription(user, db)
             if not _sub:
                 raise HTTPException(status_code=403, detail="Your subscription has expired or is inactive. Please purchase a plan to continue.")

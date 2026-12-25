@@ -3,13 +3,15 @@ import { Lock, LogOut } from 'lucide-react';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import PricingSection from '@/components/PricingSection';
+import AskParentGate from '@/components/AskParentGate';
 
 /**
  * Non-dismissable lockout shown when a paid user (parent/child) has no
  * active subscription. Replaces the dashboard with a payment wall until
  * they purchase a plan or log out. Cannot be closed by clicking outside,
  * pressing ESC, or anywhere else — the only escape hatches are buying a
- * plan (PricingSection) or signing out.
+ * plan (PricingSection) or signing out. Children see AskParentGate instead,
+ * which has no prices.
  *
  * Admins, teachers (school-linked), and admin-flagged test users are
  * exempted upstream by the backend setting subscription_status="active".
@@ -29,6 +31,7 @@ export default function SubscriptionExpiredGate({ user, onLogout }) {
   }, [user?.subscription_status]);
 
   if (!user || user.subscription_status !== 'none') return null;
+  if (user.role === 'child') return <AskParentGate name={user.name} onLogout={onLogout} />;
 
   return (
     <Dialog open modal>
