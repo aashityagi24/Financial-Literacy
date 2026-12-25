@@ -23,7 +23,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
-import { STOCKS_ENABLED } from '@/config/features';
+import { hasGarden, hasStocks } from '@/config/features';
 
 export default function WalletPage({ user }) {
   const [wallet, setWallet] = useState(null);
@@ -46,11 +46,11 @@ export default function WalletPage({ user }) {
   const grade = user?.grade ?? 3;
 
   // Grade-aware description for the CoinQuest wallet card. Kindergarten has neither
-  // garden nor stocks; grades 1-2 have garden but not stocks; grade 3+ has both.
+  // garden nor stocks; grades 1-5 have garden; grades 6-9 have stocks.
   const coinquestDescription = (() => {
     if (grade === 0) return 'Earned by learning, streaks and badges.';
-    if (grade <= 2) return 'Earned by learning, streaks, badges and garden.';
-    return 'Earned by learning, streaks, badges, garden & stocks.';
+    if (hasGarden(grade)) return 'Earned by learning, streaks, badges and garden.';
+    return 'Earned by learning, streaks, badges and stocks.';
   })();
 
   // Rules: Piggy Bank (savings) & Giving (gifting) are funded ONLY from My Wallet (real
@@ -107,8 +107,8 @@ export default function WalletPage({ user }) {
     if (grade === 0) {
       // Kindergarten: No investing jar
       return baseMeta;
-    } else if (grade <= 2) {
-      // Grade 1-2: My Garden jar
+    } else if (hasGarden(grade)) {
+      // Grade 1-5: My Garden jar
       return {
         ...baseMeta,
         investing: { 
@@ -120,8 +120,7 @@ export default function WalletPage({ user }) {
         },
       };
     } else {
-      // Grade 3+: Investing jar (hidden while STOCKS_ENABLED is false)
-      if (!STOCKS_ENABLED) return baseMeta;
+      // Grade 6-9: Investing jar
       return {
         ...baseMeta,
         investing: { 
@@ -139,8 +138,8 @@ export default function WalletPage({ user }) {
   // Filter accounts based on grade (used for the Transfer dialog dropdowns)
   const getFilteredAccounts = () => {
     if (!wallet?.accounts) return [];
-    if (grade === 0 || (grade >= 3 && !STOCKS_ENABLED)) {
-      // Kindergarten, or Grade 3+ while Stocks is hidden: remove investing account
+    if (!hasGarden(grade) && !hasStocks(grade)) {
+      // Kindergarten: remove investing account
       return wallet.accounts.filter(acc => acc.account_type !== 'investing');
     }
     return wallet.accounts;
@@ -346,8 +345,8 @@ export default function WalletPage({ user }) {
                     {(transferData.from_account || transferData.to_account) && (
                       <p className="text-[11px] text-[#3D5A80] mt-1.5 italic">
                         Piggy Bank & Giving are funded from <strong>My Wallet</strong>.
-                        {grade > 0 && (STOCKS_ENABLED || grade <= 2) && (
-                          <> {grade <= 2 ? 'Garden' : 'Garden / Investing'} from <strong>My XP</strong>.</>
+                        {(hasGarden(grade) || hasStocks(grade)) && (
+                          <> {hasGarden(grade) ? 'Garden' : 'Investing'} from <strong>My XP</strong>.</>
                         )}
                         {' '}Piggy Bank money leaves only by contributing to a savings goal.
                       </p>

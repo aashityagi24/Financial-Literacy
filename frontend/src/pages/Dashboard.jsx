@@ -10,12 +10,11 @@ import ClassmatesSection from '@/components/ClassmatesSection';
 import DashboardFooter from '@/components/DashboardFooter';
 import { ChildHomework } from '@/components/ChildHomework';
 import { getDefaultAvatar } from '@/utils/avatars';
-import { STOCKS_ENABLED, LENDING_ENABLED } from '@/config/features';
+import { hasGarden, hasStocks, LENDING_ENABLED } from '@/config/features';
 
 export default function Dashboard({ user, setUser }) {
   const navigate = useNavigate();
   const [wallet, setWallet] = useState(null);
-  const [badgeStats, setBadgeStats] = useState({ total: 0, earned: 0 });
   const [savingsGoals, setSavingsGoals] = useState([]);
   const [myJobs, setMyJobs] = useState({ family_jobs: [], payday_jobs: [] });
   const [loading, setLoading] = useState(true);
@@ -47,7 +46,7 @@ export default function Dashboard({ user, setUser }) {
     fetchDashboardData();
     refreshStreak();
     fetchNextLesson();
-    if ((user?.grade ?? 3) >= 1 && (user?.grade ?? 3) <= 3) {
+    if (hasGarden(user?.grade ?? 3)) {
       fetchGardenSummary();
     }
   }, [user]);
@@ -94,10 +93,9 @@ export default function Dashboard({ user, setUser }) {
   
   const fetchDashboardData = async () => {
     try {
-      const [walletRes, questsRes, badgesRes, goalsRes, jobsRes, calendarAccessRes] = await Promise.all([
+      const [walletRes, questsRes, goalsRes, jobsRes, calendarAccessRes] = await Promise.all([
         axios.get(`${API}/wallet`).catch(e => { if (e.response?.status !== 401) return { data: null }; throw e; }),
         axios.get(`${API}/child/quests-new`).catch(e => { if (e.response?.status !== 401) return { data: [] }; throw e; }),
-        axios.get(`${API}/badges`).catch(() => ({ data: [] })),
         axios.get(`${API}/child/savings-goals`).catch(() => ({ data: [] })),
         axios.get(`${API}/child/jobs`).catch(() => ({ data: { family_jobs: [], payday_jobs: [] } })),
         axios.get(`${API}/live-classes/access`).catch(() => ({ data: { has_access: false } }))
@@ -116,7 +114,6 @@ export default function Dashboard({ user, setUser }) {
         !q.is_expired
       );
       setActiveQuestCount(activeQuests.length);
-      setBadgeStats({ total: badgesRes.data.total_badges || 0, earned: badgesRes.data.earned_count || 0 });
       
       // Set active savings goals (up to 2 for dashboard display)
       const activeGoals = (goalsRes.data || []).filter(g => !g.completed);
@@ -142,10 +139,9 @@ export default function Dashboard({ user, setUser }) {
   // Dynamic nav items based on grade
   const grade = user?.grade ?? 3;
   const getInvestmentItem = () => {
-    if (grade === 0) return null; // No investments for Kindergarten
-    if (grade <= 3) return { icon: TrendingUp, label: 'My Garden', path: '/garden', color: '#228B22', emoji: '🌻' };
-    if (!STOCKS_ENABLED) return null;
-    return { icon: TrendingUp, label: 'Stocks', path: '/stock-market', color: '#10B981', emoji: '📈' };
+    if (hasGarden(grade)) return { icon: TrendingUp, label: 'My Garden', path: '/garden', color: '#228B22', emoji: '🌻' };
+    if (hasStocks(grade)) return { icon: TrendingUp, label: 'Stocks', path: '/stock-market', color: '#10B981', emoji: '📈' };
+    return null; // No investments for Kindergarten
   };
   
   const investmentItem = getInvestmentItem();
@@ -199,12 +195,6 @@ export default function Dashboard({ user, setUser }) {
     investmentItem ? { emoji: investmentItem.label === 'My Garden' ? '🌱' : '📈', label: investmentItem.label, path: investmentItem.path, color: '#5B2C82', subtitle: getInvestmentSubtitle() } : null,
     { emoji: '🎯', label: 'Quests', path: '/quests', color: '#2FBFA6', subtitle: activeQuestCount > 0 ? `${activeQuestCount} quest${activeQuestCount > 1 ? 's' : ''} left` : 'Find your next quest' },
     { emoji: '💬', label: 'Money Words', path: '/glossary', color: '#F5A623', subtitle: 'Word of the day' },
-    // Grades without a garden/stocks card get this one so the row stays at four cards
-    grade > 3 && !investmentItem
-      ? hasCalendarAccess
-        ? { emoji: '📅', label: 'Calendar', path: '/calendar', color: '#5B2C82', subtitle: 'See your live classes' }
-        : { emoji: '🏆', label: 'My Badges', path: '/achievements', color: '#5B2C82', subtitle: `${badgeStats.earned} of ${badgeStats.total} earned` }
-      : null,
   ].filter(Boolean);
   
   if (loading) {
@@ -440,6 +430,17 @@ export default function Dashboard({ user, setUser }) {
             layout exactly: 4 nav cards, then exactly 2 detail cards. No extra rows. */}
           <>
             <ChildHomework variant="banner" />
+            {hasCalendarAccess && (
+              <Link
+                to="/calendar"
+                data-testid="live-classes-link"
+                className="bg-white rounded-2xl shadow-sm p-4 mb-4 flex items-center gap-3 hover:shadow-md transition-shadow"
+              >
+                <span className="text-2xl">📅</span>
+                <span className="font-bold text-[#1A1A1A] flex-1" style={{ fontFamily: 'Fredoka' }}>My live classes</span>
+                <ChevronRight className="w-5 h-5 text-[#8A8378]" />
+              </Link>
+            )}
             
             <div className={`grid grid-cols-2 md:grid-cols-4 gap-4 mb-4 ${showAnimations ? 'animate-bounce-in' : ''}`}>
               {dashboardNavItems.map((item, index) => (

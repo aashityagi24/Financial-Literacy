@@ -1,4 +1,5 @@
 """Parent routes - Child management, allowances, rewards"""
+from services.grade_features import has_garden, has_stocks
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 from typing import Optional, List
@@ -575,7 +576,7 @@ async def get_child_insights(child_id: str, request: Request):
     gifts_received_total = sum(t.get("amount", 0) for t in transactions if t.get("transaction_type") == "gift_received")
     gifts_sent_total = sum(t.get("amount", 0) for t in transactions if t.get("transaction_type") == "gift_sent")
     
-    # Get garden/investment data (for grades 1-2)
+    # Get garden/investment data (for grades 1-5)
     garden_plots = await db.user_garden_plots.find(
         {"user_id": child_id},
         {"_id": 0}
@@ -584,7 +585,7 @@ async def get_child_insights(child_id: str, request: Request):
     garden_invested = sum(p.get("purchase_price", 0) for p in garden_plots)
     garden_earned = sum(p.get("total_harvested", 0) for p in garden_plots)
     
-    # Get stock holdings (for grades 3-5)
+    # Get stock holdings (for grades 6-9)
     stock_holdings = await db.user_stock_holdings.find(
         {"user_id": child_id},
         {"_id": 0}
@@ -666,8 +667,8 @@ async def get_child_insights(child_id: str, request: Request):
             "unrealized_gains": unrealized_gains
         },
         "savings_goals": savings_goals,
-        # Investment type based on grade: K (0) = none, 1-2 = garden, 3-5 = stocks
-        "investment_type": "garden" if 1 <= grade <= 2 else ("stocks" if 3 <= grade <= 5 else None)
+        # Investment type based on grade: K (0) = none, 1-5 = garden, 6-9 = stocks
+        "investment_type": "garden" if has_garden(grade) else ("stocks" if has_stocks(grade) else None)
     }
 
 @router.post("/savings-goals")

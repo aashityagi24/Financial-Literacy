@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
+import { hasGarden, hasStocks } from '@/config/features';
 import { uploadFile } from '@/utils/chunkedUpload';
 import { API, getAssetUrl } from '@/App';
 import { toast } from 'sonner';
@@ -1636,11 +1637,11 @@ export default function TeacherDashboard({ user }) {
                 </div>
 
                 {/* Investments - Grade-based display */}
-                {/* K (grade 0): No investments, 1-2: Garden only, 3-5: Stocks only */}
+                {/* K (grade 0): No investments, 1-5: Garden only, 6-9: Stocks only */}
                 {studentInsights.student?.grade >= 1 && (
                   <div className="grid grid-cols-1 gap-4">
-                    {/* Money Garden - Show for grades 1-2 only */}
-                    {studentInsights.student?.grade >= 1 && studentInsights.student?.grade <= 2 && (
+                    {/* Money Garden - Show for grades 1-5 only */}
+                    {hasGarden(studentInsights.student?.grade) && (
                       <div className="bg-green-50 rounded-xl p-4 border-2 border-green-200">
                         <h4 className="font-bold text-[#1D3557] mb-3 flex items-center gap-2">
                           <Sprout className="w-5 h-5 text-green-600" /> Money Garden
@@ -1668,8 +1669,8 @@ export default function TeacherDashboard({ user }) {
                       </div>
                     )}
                     
-                    {/* Stock Market - Show for grades 3-5 only */}
-                    {studentInsights.student?.grade >= 3 && studentInsights.student?.grade <= 5 && (
+                    {/* Stock Market - Show for grades 6-9 only */}
+                    {hasStocks(studentInsights.student?.grade) && (
                       <div className="bg-blue-50 rounded-xl p-4 border-2 border-blue-200">
                         <h4 className="font-bold text-[#1D3557] mb-3 flex items-center gap-2">
                           <LineChart className="w-5 h-5 text-blue-600" /> Stock Market

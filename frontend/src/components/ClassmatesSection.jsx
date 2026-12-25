@@ -21,7 +21,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { STOCKS_ENABLED } from '@/config/features';
+import { hasGarden, hasStocks } from '@/config/features';
 
 export default function ClassmatesSection({ giftingBalance, compact = false, wallet, grade = 0, onRefresh, onClassroomStatusChange, variant = 'list', currentUserName, currentUserXp = 0 }) {
   const [classmates, setClassmates] = useState([]);
@@ -411,9 +411,9 @@ export default function ClassmatesSection({ giftingBalance, compact = false, wal
                       <SelectItem value="savings">
                         💰 Savings (₹{wallet?.accounts?.find(a => a.account_type === 'savings')?.balance?.toFixed(0) || 0})
                       </SelectItem>
-                      {grade > 0 && (grade <= 2 || STOCKS_ENABLED) && (
+                      {(hasGarden(grade) || hasStocks(grade)) && (
                         <SelectItem value="investing">
-                          📈 Investing (₹{wallet?.accounts?.find(a => a.account_type === 'investing')?.balance?.toFixed(0) || 0})
+                          {hasGarden(grade) ? '🌱 My Garden' : '📈 Investing'} (₹{wallet?.accounts?.find(a => a.account_type === 'investing')?.balance?.toFixed(0) || 0})
                         </SelectItem>
                       )}
                     </SelectContent>

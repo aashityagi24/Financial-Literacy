@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import axios from 'axios';
+import { hasStocks } from '@/config/features';
 import { API, getAssetUrl } from '@/App';
 import { toast } from 'sonner';
 import { Store, ChevronLeft, ShoppingBag, Package, Minus, Plus, History, Wallet, ArrowLeftRight } from 'lucide-react';
@@ -591,9 +592,9 @@ export default function StorePage({ user }) {
             </div>
 
             {/* Per the money-flow rules, only Investing/Stocks can fund CoinQuest. That
-                jar only exists for grade 3+. K and grades 1-2 don't have a way to top
+                jar only exists for grades 6-9. K and grades 1-5 don't have a way to top
                 up play coins — they earn more by learning, badges or garden harvests. */}
-            {(user?.grade ?? 5) >= 3 ? (
+            {hasStocks(user?.grade ?? 5) ? (
               <>
                 <div>
                   <label className="text-sm font-bold text-[#1D3557] mb-1 block">Transfer from:</label>
@@ -640,7 +641,7 @@ export default function StorePage({ user }) {
               </button>
               <button
                 onClick={handleQuickTransfer}
-                disabled={!transferData.amount || (user?.grade ?? 5) < 3}
+                disabled={!transferData.amount || !hasStocks(user?.grade ?? 5)}
                 className="flex-1 btn-primary py-3 disabled:opacity-50"
               >
                 Transfer

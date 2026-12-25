@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import axios from 'axios';
+import { hasGarden, hasStocks } from '@/config/features';
 import { API, getAssetUrl } from '@/App';
 import { toast } from 'sonner';
 import { Users, Gift, Target, ChevronLeft, HandHeart, Search, Coins, Package } from 'lucide-react';
@@ -270,12 +271,12 @@ export default function ClassmatesPage({ user }) {
                       {/* Stats Grid - Compact. The Invested + P/L tiles are grade-aware
                           based on the VIEWER's grade (financial vocabulary comprehension):
                           • Viewer K (grade 0): neither tile (no garden, no stocks)
-                          • Viewer Grade 1-2: Garden tile only (no P/L — they don't know profit/loss yet)
-                          • Viewer Grade 3+: Invested + P/L (stocks introduce real P/L) */}
+                          • Viewer Grade 1-5: Garden tile only (no P/L — they don't know profit/loss yet)
+                          • Viewer Grade 6-9: Invested + P/L (stocks introduce real P/L) */}
                       {(() => {
                         const viewerGrade = user?.grade ?? 5;
                         const showInvested = viewerGrade >= 1;
-                        const showPL = viewerGrade >= 3;
+                        const showPL = hasStocks(viewerGrade);
                         const visibleCount = 5 + (showInvested ? 1 : 0) + (showPL ? 1 : 0) + 1; // streak/lessons/quests/saved/spending + invested? + pl? + badges
                         return (
                       <div className={`grid grid-cols-4 sm:grid-cols-${Math.min(visibleCount, 8)} gap-1.5 mt-2`}>
@@ -302,9 +303,9 @@ export default function ClassmatesPage({ user }) {
                         {showInvested && (
                           <div className="bg-[#9B5DE5]/20 rounded-lg px-2 py-1 text-center">
                             <p className="text-sm font-bold text-[#1D3557]">
-                              {viewerGrade <= 2 ? '🌱' : '📈'} ₹{classmate.investment_value || 0}
+                              {hasGarden(viewerGrade) ? '🌱' : '📈'} ₹{classmate.investment_value || 0}
                             </p>
-                            <p className="text-[9px] text-[#3D5A80]">{viewerGrade <= 2 ? 'Garden' : 'Invested'}</p>
+                            <p className="text-[9px] text-[#3D5A80]">{hasGarden(viewerGrade) ? 'Garden' : 'Invested'}</p>
                           </div>
                         )}
                         {showPL && (

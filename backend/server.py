@@ -1869,6 +1869,9 @@ if _REACT_BUILD.exists():
 @app.on_event("startup")
 async def startup_scheduler():
     """Start the scheduler when the app starts"""
+    from services.grade_features import migrate_garden_and_stock_grades
+    await migrate_garden_and_stock_grades(db)
+
     # Migrate "giving" accounts to "gifting"
     result = await db.wallet_accounts.update_many(
         {"account_type": "giving"},

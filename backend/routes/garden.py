@@ -1,10 +1,12 @@
-"""Money Garden routes - Grade 1-3 investment simulation"""
+"""Money Garden routes - Grade 1-5 investment simulation"""
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 from datetime import datetime, timezone
 import uuid
 import random
 import pytz
+
+from services.grade_features import require_garden
 
 # Database injection
 _db = None
@@ -38,12 +40,8 @@ async def get_farm(request: Request):
     from services.auth import get_current_user
     db = get_db()
     user = await get_current_user(request)
-    grade = user.get("grade", 3) or 3
-    
-    if grade == 0:
-        raise HTTPException(status_code=403, detail="Investments not available for Kindergarten")
-    if grade >= 4:
-        raise HTTPException(status_code=400, detail="Use /investments for Grade 4+")
+    require_garden(user)
+    grade = user.get("grade") or 3
     
     plots = await db.farm_plots.find({"user_id": user["user_id"]}, {"_id": 0}).to_list(50)
     
@@ -134,10 +132,7 @@ async def buy_farm_plot(request: Request):
     from services.auth import get_current_user
     db = get_db()
     user = await get_current_user(request)
-    grade = user.get("grade", 3) or 3
-    
-    if grade == 0 or grade >= 4:
-        raise HTTPException(status_code=403, detail="Money Garden is for Grade 1-3 only")
+    require_garden(user)
     
     spending_acc = await db.wallet_accounts.find_one({"user_id": user["user_id"], "account_type": "spending"})
     if not spending_acc or spending_acc.get("balance", 0) < PLOT_COST:
@@ -186,6 +181,7 @@ async def plant_seed(data: PlantSeedRequest, request: Request):
     from routes.achievements import award_badge
     db = get_db()
     user = await get_current_user(request)
+    require_garden(user)
     
     plot = await db.farm_plots.find_one({"plot_id": data.plot_id, "user_id": user["user_id"]})
     if not plot:

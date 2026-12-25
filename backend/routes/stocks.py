@@ -1,8 +1,10 @@
-"""Stock market routes - Grade 3-5 detailed trading"""
+"""Stock market routes - Grade 6-9 detailed trading"""
 from fastapi import APIRouter, HTTPException, Request
 from datetime import datetime, timezone
 import uuid
 import pytz
+
+from services.grade_features import require_stocks
 
 _db = None
 
@@ -60,7 +62,8 @@ async def get_stocks_list(request: Request, category_id: str = None):
     from services.auth import get_current_user
     db = get_db()
     user = await get_current_user(request)
-    grade = user.get("grade", 3) or 3
+    require_stocks(user)
+    grade = user.get("grade") or 6
     
     query = {"is_active": True}
     if category_id:
@@ -243,6 +246,7 @@ async def buy_stock(request: Request):
     from services.auth import get_current_user
     db = get_db()
     user = await get_current_user(request)
+    require_stocks(user)
     
     body = await request.json()
     stock_id = body.get("stock_id")

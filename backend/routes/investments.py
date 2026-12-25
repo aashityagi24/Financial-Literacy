@@ -1,8 +1,10 @@
-"""Stock Investment routes - Grade 4-5 investment simulation"""
+"""Stock Investment routes - Grade 6-9 investment simulation"""
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 from datetime import datetime, timezone
 import uuid
+
+from services.grade_features import require_stocks
 
 # Database injection
 _db = None
@@ -29,13 +31,7 @@ async def get_investments(request: Request):
     from services.auth import get_current_user
     db = get_db()
     user = await get_current_user(request)
-    grade = user.get("grade", 3) or 3
-    
-    if grade == 0:
-        raise HTTPException(status_code=403, detail="Investments not available for Kindergarten")
-    
-    if grade <= 3:
-        raise HTTPException(status_code=400, detail="Use /garden/farm for Grade 1-3")
+    require_stocks(user)
     
     investments = await db.investments.find(
         {"user_id": user["user_id"]},
@@ -58,6 +54,7 @@ async def create_investment(investment: InvestmentCreate, request: Request):
     from services.auth import get_current_user
     db = get_db()
     user = await get_current_user(request)
+    require_stocks(user)
     
     investing_acc = await db.wallet_accounts.find_one({
         "user_id": user["user_id"],
@@ -165,7 +162,8 @@ async def get_investment_stocks(request: Request):
     from services.auth import get_current_user
     db = get_db()
     user = await get_current_user(request)
-    grade = user.get("grade", 3) or 3
+    require_stocks(user)
+    grade = user.get("grade") or 6
     
     stocks = await db.investment_stocks.find(
         {"is_active": True, "min_grade": {"$lte": grade}, "max_grade": {"$gte": grade}},
@@ -221,6 +219,7 @@ async def buy_investment(request: Request):
     from services.auth import get_current_user
     db = get_db()
     user = await get_current_user(request)
+    require_stocks(user)
     body = await request.json()
     
     stock_id = body.get("stock_id")

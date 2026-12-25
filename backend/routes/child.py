@@ -1,4 +1,5 @@
 """Child routes - Chores, savings, classmates, gifts"""
+from services.grade_features import has_garden, has_stocks
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 from typing import Optional, List
@@ -512,7 +513,7 @@ async def get_classmates(request: Request):
         investment_value = 0
         investment_profit = 0
         
-        if 1 <= grade <= 2:
+        if has_garden(grade):
             # Garden performance
             garden_plots = await db.user_garden_plots.find(
                 {"user_id": student_id},
@@ -523,7 +524,7 @@ async def get_classmates(request: Request):
             garden_earned = sum(p.get("total_harvested", 0) for p in garden_plots)
             investment_value = garden_current_value + investing_balance
             investment_profit = garden_earned - garden_invested
-        elif 3 <= grade <= 5:
+        elif has_stocks(grade):
             # Stock performance
             stock_holdings = await db.user_stock_holdings.find(
                 {"user_id": student_id},

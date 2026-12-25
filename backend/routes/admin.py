@@ -1086,8 +1086,8 @@ async def admin_create_investment_stock(request: Request):
         "volatility": body.get("volatility", 0.1),
         "trend": body.get("trend", 0),
         "logo_url": body.get("logo_url"),
-        "min_grade": body.get("min_grade", 3),
-        "max_grade": body.get("max_grade", 5),
+        "min_grade": body.get("min_grade", 6),
+        "max_grade": body.get("max_grade", 9),
         "is_active": True,
         "created_at": datetime.now(timezone.utc).isoformat()
     })

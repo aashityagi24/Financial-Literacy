@@ -180,7 +180,7 @@ export default function MoneyGardenPage({ user }) {
       setTransactions(transRes.data || []);
     } catch (error) {
       if (error.response?.status === 403) {
-        toast.error('Money Garden is for Grade 1-2 only');
+        toast.error('Money Garden is for Grades 1-5');
       }
     } finally {
       setLoading(false);

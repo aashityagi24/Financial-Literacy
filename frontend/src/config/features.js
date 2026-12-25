@@ -3,10 +3,9 @@
 // parent Shopping List + Purchases entry points. Set to true to bring them back.
 export const STORE_ENABLED = false;
 
-// STOCKS_ENABLED controls the Grade 3+ "Stocks" nav tile, the Investing jar/account
-// (for grade 3+ only — the Grade 1-2 "My Garden" jar is unaffected), and any parent
-// dashboard summaries about investing. Set to true to bring it back.
-export const STOCKS_ENABLED = false;
+// My Garden is for Grades 1-5; Stocks (nav tile, Investing jar, summaries) are for Grades 6-9.
+export const hasGarden = (grade) => grade >= 1 && grade <= 5;
+export const hasStocks = (grade) => grade >= 6 && grade <= 9;
 
 // LENDING_ENABLED controls the "Lending" nav tile/banner (child) and the parent
 // dashboard's lending summary. Set to true to bring it back.

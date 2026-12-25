@@ -73,6 +73,7 @@ import { useUploadProgress, UploadProgressBar } from "@/components/UploadProgres
 // Components
 import OnboardingTour from "@/components/OnboardingTour";
 import ChildQuickNav from "@/components/ChildQuickNav";
+import { hasStocks } from "@/config/features";
 
 // Minimal spinner shown while a lazy chunk is being fetched
 const PageLoader = () => (
@@ -446,7 +447,9 @@ function AppRouter() {
       } />
       <Route path="/stock-market" element={
         <ProtectedRoute>
-          {({ user }) => <StockMarketPage user={user} />}
+          {({ user }) => user?.role === 'child' && !hasStocks(user.grade)
+            ? <Navigate to="/dashboard" replace />
+            : <StockMarketPage user={user} />}
         </ProtectedRoute>
       } />
       <Route path="/admin/stocks" element={
