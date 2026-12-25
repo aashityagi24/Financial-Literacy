@@ -36,3 +36,12 @@ async def migrate_garden_and_stock_grades(db) -> None:
     for stocks in (db.investment_stocks, db.admin_stocks):
         await stocks.update_many({}, {"$set": {"min_grade": 6, "max_grade": 9}})
     await db.data_migrations.update_one(key, {"$set": key}, upsert=True)
+
+
+async def migrate_words_to_grade_9(db) -> None:
+    """One-time: money words that reach Grade 5 also cover Grades 6-9."""
+    key = {"migration_id": "words_to_grade_9"}
+    if await db.data_migrations.find_one(key):
+        return
+    await db.glossary_words.update_many({"max_grade": 5}, {"$set": {"max_grade": 9}})
+    await db.data_migrations.update_one(key, {"$set": key}, upsert=True)

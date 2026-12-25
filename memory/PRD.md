@@ -163,7 +163,7 @@ A gamified financial literacy learning application for children (K-5) with disti
 - **Admin user list (Dec 2026)**: `GET /api/admin/users` has no row cap; the Users tab draws 100 per page, while filters, select-all and CSV cover every matching user.
 - **One child dashboard design (Dec 2026)**: Grades 4-5 use the same dashboard as Grades K-3 (lesson hero, today's goal, four cards, savings + leaderboard/jobs). My Garden is Grades 1-5 (Grade 4-5 share Grade 3 seeds); Stocks are Grades 6-9 (`services/grade_features.py`, `config/features.js`). 
 - **Word Bank (Dec 2026)**: no word cap on the child page, admin page or word of the day (`limit=0` means all).
-- **Grades up to 9 (Dec 2026)**: every grade picker and check allows K-9 (sign-up, parent, school, teacher, admin). Existing lessons, quests, words and store items keep their K-5 ranges; Grades 6-9 see "Lessons coming soon!" until content is added. Public pages still say KG to Class 5.
+- **Grades up to 9 (Dec 2026)**: every grade picker and check allows K-9 (sign-up, parent, school, teacher, admin). Existing lessons, quests and store items keep their K-5 ranges (words that reached Grade 5 were extended to 9 by a one-time startup migration); Grades 6-9 see "Lessons coming soon!" until content is added. Public pages still say KG to Class 5.
 - See `CHANGELOG.md` for the full chronological implementation log and `ROADMAP.md` for the prioritized backlog.
 
 ## Performance Architecture (Oct–Nov 2026)
