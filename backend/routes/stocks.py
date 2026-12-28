@@ -5,7 +5,8 @@ import uuid
 import pytz
 
 from services.grade_features import require_stocks
-from services.stock_prices import add_daily_change
+from services.stock_news import add_today_stories, story_effect
+from services.stock_prices import IST, add_daily_change
 
 _db = None
 
@@ -103,6 +104,7 @@ async def get_stocks_list(request: Request, category_id: str = None):
             stock["price_change"] = 0
             stock["price_change_percent"] = 0
     
+    await add_today_stories(db, filtered_stocks)
     return filtered_stocks
 
 @router.get("/portfolio")
@@ -411,9 +413,16 @@ async def get_stock_news(request: Request):
             "$or": [{"effective_date": {"$lt": tomorrow}}, {"effective_date": None}]
         },
         {"_id": 0}
-    ).sort("created_at", -1).to_list(20)
+    ).to_list(None)
     
-    return news
+    # Stories waiting to run stay hidden until they move a price
+    news = [n for n in news if n.get("is_applied") or n.get("is_prediction") or not story_effect(n)]
+    news.sort(key=lambda n: n.get("applied_at") or n.get("created_at") or "", reverse=True)
+    for item in news:
+        if item.get("applied_at"):
+            item["effective_date"] = datetime.fromisoformat(item["applied_at"]).astimezone(IST).strftime("%Y-%m-%d")
+    
+    return news[:20]
 
 @router.get("/{stock_id}")
 async def get_stock_details(stock_id: str, request: Request):
@@ -430,6 +439,7 @@ async def get_stock_details(stock_id: str, request: Request):
         raise HTTPException(status_code=404, detail="Stock not found")
     
     add_daily_change(stock)
+    await add_today_stories(db, [stock])
     
     # Add price history if available
     history = stock.get("price_history", [])

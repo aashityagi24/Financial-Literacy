@@ -5,6 +5,7 @@ import os
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
 
+from services.stock_news import run_news_session
 from services.stock_prices import SESSIONS, run_price_session
 
 _db = None
@@ -16,6 +17,11 @@ def init_db(database):
 
 
 router = APIRouter(prefix="/cron", tags=["cron"])
+
+
+async def run_market_session(db, session: str) -> None:
+    if await run_price_session(db, session):
+        await run_news_session(db, session)
 
 
 @router.post("/stock-prices/{session}")
@@ -33,5 +39,5 @@ async def stock_prices_cron(session: str, request: Request, background: Backgrou
     if not isinstance(envelope, dict):
         raise HTTPException(status_code=400, detail="Invalid request body")
     # Each session is claimed once per day, so repeat deliveries are harmless
-    background.add_task(run_price_session, _db, session)
+    background.add_task(run_market_session, _db, session)
     return {"accepted": True}

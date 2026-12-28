@@ -8,6 +8,7 @@ import {
   ShoppingCart, DollarSign, ArrowRightLeft, Newspaper, 
   BarChart3, Wallet, AlertTriangle, CheckCircle2, XCircle
 } from 'lucide-react';
+import { StockMoveReason, StockStories } from '@/components/StockMoveReason';
 import { Input } from "@/components/ui/input";
 import {
   Dialog,
@@ -345,6 +346,8 @@ export default function StockMarketPage({ user }) {
                       </div>
                     </div>
                     
+                    <StockMoveReason stock={stock} />
+                    
                     {/* Open/Close Prices */}
                     <div className="grid grid-cols-2 gap-2 mb-3 text-xs">
                       <div className="bg-[#374151]/50 rounded-lg px-2 py-1.5">
@@ -668,6 +671,8 @@ export default function StockMarketPage({ user }) {
                     </div>
                   );
                 })()}
+                
+                <StockStories stock={selectedStock} />
                 
                 {/* Educational Info */}
                 {selectedStock.what_they_do && (

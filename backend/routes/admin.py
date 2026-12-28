@@ -1,4 +1,5 @@
 """Admin routes - User management, stats, content administration"""
+from services.stock_news import AUTO_SETTING, affected_stocks, auto_news_enabled, publish_news, rotation_stories, story_effect
 from services.stock_prices import IST, SESSIONS, record_price, today_ist
 from fastapi import APIRouter, HTTPException, Request, UploadFile, File
 from pydantic import BaseModel
@@ -1198,6 +1199,23 @@ STOCK_NEWS_FIELDS = {
     "is_active": True,
 }
 
+@router.get("/stock-news/auto")
+async def admin_get_auto_news(request: Request):
+    """Whether stories publish on their own, and how many are in rotation"""
+    from services.auth import require_admin
+    db = get_db()
+    await require_admin(request)
+    return {"enabled": await auto_news_enabled(db), "ready_stories": len(await rotation_stories(db))}
+
+@router.put("/stock-news/auto")
+async def admin_set_auto_news(request: Request):
+    from services.auth import require_admin
+    db = get_db()
+    await require_admin(request)
+    enabled = bool((await request.json()).get("enabled"))
+    await db.site_settings.update_one({"key": AUTO_SETTING}, {"$set": {"enabled": enabled}}, upsert=True)
+    return {"enabled": enabled}
+
 @router.post("/stock-news")
 async def admin_create_stock_news(request: Request):
     """Create stock news"""
@@ -1253,28 +1271,11 @@ async def admin_apply_stock_news(news_id: str, request: Request):
     if news.get("is_applied"):
         raise HTTPException(status_code=400, detail="This news has already been applied")
     
-    percent = abs(news.get("impact_percent") or 0)
-    direction = {"positive": 1, "negative": -1}.get(news.get("impact_type"), 0)
-    if not percent or not direction:
+    if not story_effect(news):
         raise HTTPException(status_code=400, detail="This news has no positive or negative impact to apply")
     
-    # One stock, else one industry, else every stock
-    query = {"is_active": {"$ne": False}}
-    if news.get("stock_id"):
-        query["stock_id"] = news["stock_id"]
-    elif news.get("category_id"):
-        query["category_id"] = news["category_id"]
-    
-    now = datetime.now(timezone.utc).isoformat()
-    stocks = await db.investment_stocks.find(query, {"_id": 0, "stock_id": 1, "current_price": 1}).to_list(None)
-    for stock in stocks:
-        price = round(max(1, stock["current_price"] * (1 + direction * percent / 100)), 2)
-        await record_price(db, stock, price)
-    
-    await db.stock_news.update_one(
-        {"news_id": news_id},
-        {"$set": {"is_applied": True, "applied_at": now}}
-    )
+    stocks = await affected_stocks(db, news)
+    await publish_news(db, news, stocks)
     
     return {"message": f"News applied to {len(stocks)} stock{'' if len(stocks) == 1 else 's'}"}
 

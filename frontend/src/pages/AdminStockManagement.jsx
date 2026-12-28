@@ -7,6 +7,7 @@ import {
   ChevronLeft, Plus, Pencil, Trash2, Building2, TrendingUp, 
   Newspaper, AlertTriangle, CheckCircle2, Play, BarChart3, RefreshCw
 } from 'lucide-react';
+import { AutoNewsSwitch } from '@/components/AutoNewsSwitch';
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -422,6 +423,7 @@ export default function AdminStockManagement() {
 
           {/* News Tab */}
           <TabsContent value="news">
+            <AutoNewsSwitch news={news} />
             <div className="flex justify-between items-center mb-4">
               <h2 className="text-lg font-bold">Market News & Events</h2>
               <button

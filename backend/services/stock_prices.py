@@ -37,11 +37,13 @@ def add_daily_change(stock: dict) -> None:
     stock["daily_change_percent"] = round(change / opening * 100, 2) if opening > 0 else 0
 
 
-async def record_price(db, stock: dict, new_price: float) -> None:
+async def record_price(db, stock: dict, new_price: float, news_id: str = None) -> None:
     """Save a new price together with the price it moved from."""
     old_price = stock["current_price"]
     now, today = datetime.now(timezone.utc).isoformat(), today_ist()
     entry = {"date": today, "open_price": old_price, "price": new_price, "close_price": new_price, "timestamp": now}
+    if news_id:
+        entry["news_id"] = news_id
     for collection in (db.investment_stocks, db.admin_stocks):
         await collection.update_one(
             {"stock_id": stock["stock_id"]},
@@ -66,8 +68,8 @@ async def record_price(db, stock: dict, new_price: float) -> None:
     )
 
 
-async def run_price_session(db, session: str) -> None:
-    """Move every active stock once for this session; repeat calls the same day do nothing."""
+async def run_price_session(db, session: str) -> bool:
+    """Move every active stock once for this session; returns False if it already ran today."""
     today, task = today_ist(), f"stock_fluctuation_{session}"
     log_id = f"{task}:{today}"
     try:
@@ -81,7 +83,7 @@ async def run_price_session(db, session: str) -> None:
         })
     except DuplicateKeyError:
         logger.info(f"Stock prices ({session}) already ran for {today}")
-        return
+        return False
     try:
         stocks = await db.investment_stocks.find({"is_active": {"$ne": False}}, {"_id": 0}).to_list(None)
         for stock in stocks:
@@ -95,3 +97,4 @@ async def run_price_session(db, session: str) -> None:
         logger.exception(f"Stock prices ({session}) failed")
         result = {"status": "failed", "error": str(e)}
     await db.scheduler_logs.update_one({"_id": log_id}, {"$set": result})
+    return True
