@@ -20,6 +20,8 @@ def get_db():
         raise RuntimeError("Database not initialized")
     return _db
 
+from services.quest_marking import is_answer_correct
+
 router = APIRouter(prefix="/teacher", tags=["teacher"])
 
 def generate_invite_code():
@@ -1374,14 +1376,7 @@ async def get_quest_responses(quest_id: str, request: Request):
             user_answer = answers.get(q_id)
             correct_answer = q.get("correct_answer")
             
-            # Handle multi_select answers
-            if q.get("question_type") == "multi_select":
-                if isinstance(user_answer, list) and isinstance(correct_answer, list):
-                    is_correct = set(user_answer) == set(correct_answer)
-                else:
-                    is_correct = user_answer == correct_answer
-            else:
-                is_correct = user_answer == correct_answer
+            is_correct = is_answer_correct(q, user_answer)
             
             if is_correct:
                 total_correct += 1

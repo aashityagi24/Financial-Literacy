@@ -17,6 +17,8 @@ def get_db():
         raise RuntimeError("Database not initialized")
     return _db
 
+from services.quest_marking import hide_answers
+
 router = APIRouter(prefix="/child", tags=["child"])
 
 class SavingsGoalCreate(BaseModel):
@@ -1212,6 +1214,7 @@ async def get_child_quests(request: Request, source: str = None, sort: str = "du
     else:
         active_quests.sort(key=lambda x: x.get("due_date") or "9999-99-99")
     
+    hide_answers(enriched_quests)
     # Return: active quests first, then expired, then completed at the end
     return active_quests + expired_quests + completed_quests
 

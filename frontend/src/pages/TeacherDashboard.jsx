@@ -1,5 +1,4 @@
 import { useState, useEffect } from 'react';
-import { createPortal } from 'react-dom';
 import { Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { hasGarden, hasStocks } from '@/config/features';
@@ -12,7 +11,7 @@ import {
   BookOpen, LogOut, User, Target, Calendar, Edit2,
   Wallet, TrendingUp, TrendingDown, Sprout, LineChart,
   Award, Flame, ArrowUpDown, CheckCircle, XCircle, Clock,
-  BarChart3, Image as ImageIcon, FileText, Search, FolderOpen, Filter,
+  BarChart3, Image as ImageIcon, FileText, Search, FolderOpen,
   Archive, ArchiveRestore
 } from 'lucide-react';
 import { Input } from "@/components/ui/input";
@@ -21,6 +20,9 @@ import { Progress } from "@/components/ui/progress";
 import { getDefaultAvatar } from '@/utils/avatars';
 import DashboardFooter from '@/components/DashboardFooter';
 import { TeacherHomework } from '@/components/TeacherHomework';
+import { QuestionsEditor, padOptions } from '@/components/QuestionsEditor';
+import { RepositoryPicker } from '@/components/RepositoryPicker';
+import { QuestionMergePrompt } from '@/components/QuestionMergePrompt';
 import {
   Dialog,
   DialogContent,
@@ -67,15 +69,8 @@ export default function TeacherDashboard({ user }) {
   const [comparisonData, setComparisonData] = useState(null);
   
   // Repository picker state
-  const [showRepositoryPicker, setShowRepositoryPicker] = useState(false);
-  const [repositoryItems, setRepositoryItems] = useState([]);
-  const [repositoryTopics, setRepositoryTopics] = useState([]);
-  const [repositorySubtopics, setRepositorySubtopics] = useState([]);
-  const [repoFilterTopic, setRepoFilterTopic] = useState('');
-  const [repoFilterSubtopic, setRepoFilterSubtopic] = useState('');
-  const [repoFilterType, setRepoFilterType] = useState('');
-  const [repoSearch, setRepoSearch] = useState('');
   const [pickingFor, setPickingFor] = useState(null); // 'image' or 'pdf'
+  const [pendingResource, setPendingResource] = useState(null);
   const [hasRepoAccess, setHasRepoAccess] = useState(false);
   const [comparisonLoading, setComparisonLoading] = useState(false);
   
@@ -309,72 +304,52 @@ export default function TeacherDashboard({ user }) {
   };
   
   // Repository functions
-  const fetchRepository = async () => {
-    try {
-      let url = `${API}/teacher/repository?`;
-      if (repoFilterTopic) url += `topic_id=${repoFilterTopic}&`;
-      if (repoFilterSubtopic) url += `subtopic_id=${repoFilterSubtopic}&`;
-      if (repoFilterType) url += `file_type=${repoFilterType}&`;
-      
-      // Filter by classroom grade level
-      if (classroomDetails?.classroom?.grade_level !== undefined) {
-        url += `grade=${classroomDetails.classroom.grade_level}&`;
-      }
-      
-      const res = await axios.get(url);
-      setRepositoryItems(res.data.items || []);
-      setRepositoryTopics(res.data.topics || []);
-    } catch (error) {
-      console.error('Failed to fetch repository:', error);
-    }
-  };
-  
-  const fetchRepoSubtopics = async (topicId) => {
-    if (!topicId) {
-      setRepositorySubtopics([]);
-      return;
-    }
-    try {
-      const res = await axios.get(`${API}/teacher/repository/subtopics/${topicId}`);
-      setRepositorySubtopics(res.data.subtopics || []);
-    } catch (error) {
-      console.error('Failed to fetch subtopics:', error);
-    }
-  };
-  
   const openRepositoryPicker = (forField) => {
-    setPickingFor(forField);
     setShowCreateQuest(false); // Close parent dialog to allow repository picker interaction
-    setShowRepositoryPicker(true);
-    fetchRepository();
+    setPickingFor(forField);
+  };
+  
+  const closeRepositoryPicker = () => {
+    setPickingFor(null);
+    setShowCreateQuest(true);
+  };
+  
+  // Copies the resource's questions so editing the quest never touches the repository
+  const copyQuestions = (questions) => questions.map(q => ({
+    question_id: `q_${crypto.randomUUID().slice(0, 12)}`,
+    question_text: q.question_text,
+    question_type: q.question_type,
+    options: padOptions(q.options),
+    correct_answer: Array.isArray(q.correct_answer) ? [...q.correct_answer] : q.correct_answer,
+    points: q.points || 5,
+    image_url: q.image_url || ''
+  }));
+  
+  const applyResourceQuestions = (resource, mode) => {
+    if (mode !== 'keep') {
+      const copies = copyQuestions(resource.questions);
+      setQuestForm(prev => ({ ...prev, questions: mode === 'replace' ? copies : [...prev.questions, ...copies] }));
+    }
+    setPendingResource(null);
+    setShowCreateQuest(true);
   };
   
   const selectFromRepository = (item) => {
-    if (pickingFor === 'image') {
-      setQuestForm(prev => ({ ...prev, image_url: item.file_url }));
-    } else if (pickingFor === 'pdf') {
-      setQuestForm(prev => ({ ...prev, pdf_url: item.file_url }));
-    }
-    setShowRepositoryPicker(false);
+    const field = pickingFor === 'image' ? 'image_url' : 'pdf_url';
+    setQuestForm(prev => ({
+      ...prev,
+      [field]: item.file_url,
+      title: prev.title.trim() ? prev.title : item.title,
+      description: prev.description.trim() ? prev.description : (item.description || '')
+    }));
     setPickingFor(null);
-    setShowCreateQuest(true); // Re-open the create quest dialog
     toast.success(`${item.file_type === 'image' ? 'Image' : 'PDF'} selected from repository`);
-  };
-  
-  const filteredRepoItems = repositoryItems.filter(item => {
-    // Filter by type based on what we're picking for
-    if (pickingFor === 'image' && item.file_type !== 'image') return false;
-    if (pickingFor === 'pdf' && item.file_type !== 'pdf') return false;
-    
-    // Filter by search
-    if (repoSearch) {
-      const query = repoSearch.toLowerCase();
-      return item.title.toLowerCase().includes(query) ||
-             item.description?.toLowerCase().includes(query) ||
-             item.tags?.some(t => t.toLowerCase().includes(query));
+    if (item.questions.length && questForm.questions.length) {
+      setPendingResource(item);
+    } else {
+      applyResourceQuestions(item, item.questions.length ? 'add' : 'keep');
     }
-    return true;
-  });
+  };
   
   const handleCreateQuest = async () => {
     // Debug log
@@ -423,7 +398,7 @@ export default function TeacherDashboard({ user }) {
         if (q.question_type === 'multi_select') {
           return !Array.isArray(q.correct_answer) || q.correct_answer.length === 0;
         }
-        return !q.correct_answer || q.correct_answer === '';
+        return q.correct_answer === undefined || q.correct_answer === null || q.correct_answer === '';
       });
       if (missingAnswer) {
         toast.error('Each question must have a correct answer selected');
@@ -460,60 +435,6 @@ export default function TeacherDashboard({ user }) {
     } catch (error) {
       const detail = error.response?.data?.detail || error.message || 'Upload failed';
       toast.error(`Upload failed: ${detail}`);
-    }
-  };
-  
-  const addQuestion = () => {
-    setQuestForm(prev => ({
-      ...prev,
-      questions: [
-        ...prev.questions,
-        {
-          question_id: `q_${Date.now()}`,
-          question_text: '',
-          question_type: 'mcq',
-          options: ['', '', '', ''],
-          correct_answer: '',
-          points: ''
-        }
-      ]
-    }));
-  };
-  
-  const updateQuestion = (index, field, value) => {
-    setQuestForm(prev => ({
-      ...prev,
-      questions: prev.questions.map((q, i) => 
-        i === index ? { ...q, [field]: value } : q
-      )
-    }));
-  };
-  
-  const updateOption = (qIndex, oIndex, value) => {
-    setQuestForm(prev => ({
-      ...prev,
-      questions: prev.questions.map((q, i) => 
-        i === qIndex ? { ...q, options: q.options.map((o, j) => j === oIndex ? value : o) } : q
-      )
-    }));
-  };
-  
-  const removeQuestion = (index) => {
-    setQuestForm(prev => ({
-      ...prev,
-      questions: prev.questions.filter((_, i) => i !== index)
-    }));
-  };
-  
-  const handleQuestionImageUpload = async (e, qIndex) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    try {
-      const res = await uploadFile(file, 'quest', '/upload/quest-asset');
-      updateQuestion(qIndex, 'image_url', res.url);
-      toast.success('Question image uploaded!');
-    } catch (error) {
-      toast.error('Image upload failed');
     }
   };
   
@@ -987,196 +908,13 @@ export default function TeacherDashboard({ user }) {
                         </div>
                         
                         {/* Questions */}
-                        <div>
-                          <div className="flex items-center justify-between mb-3">
-                            <label className="text-sm font-bold text-[#1D3557]">
-                              Questions ({questForm.questions.length}) {questForm.questions.length > 0 && `- Total: ${questForm.questions.reduce((sum, q) => sum + (parseFloat(q.points) || 0), 0)} XP`}
-                            </label>
-                            <button type="button" onClick={addQuestion} className="text-sm text-[#06D6A0] hover:underline font-bold">
-                              + Add Question
-                            </button>
-                          </div>
-                          
-                          {questForm.questions.length === 0 && (
-                            <p className="text-sm text-[#3D5A80] bg-[#E0FBFC] p-3 rounded-lg">
-                              No questions added. Students will complete the quest and earn the base reward.
-                            </p>
-                          )}
-                          
-                          <div className="space-y-4 max-h-60 overflow-y-auto">
-                            {questForm.questions.map((q, qIndex) => (
-                              <div key={q.question_id} className="bg-[#E0FBFC] rounded-xl p-3 border-2 border-[#1D3557]/20">
-                                <div className="flex items-center justify-between mb-2">
-                                  <span className="text-sm font-bold text-[#3D5A80]">Q{qIndex + 1}</span>
-                                  <button onClick={() => removeQuestion(qIndex)} className="text-[#EE6C4D] text-sm">Remove</button>
-                                </div>
-                                
-                                <Input 
-                                  placeholder="Question text" 
-                                  value={q.question_text} 
-                                  onChange={(e) => updateQuestion(qIndex, 'question_text', e.target.value)}
-                                  className="border-2 border-[#1D3557]/30 mb-2"
-                                />
-                                
-                                {/* Per-question image upload */}
-                                <div className="mb-2">
-                                  <div className="flex items-center gap-2">
-                                    <Input
-                                      type="file"
-                                      accept="image/*"
-                                      onChange={(e) => handleQuestionImageUpload(e, qIndex)}
-                                      className="border-2 border-[#1D3557]/30 text-xs h-8"
-                                    />
-                                    {q.image_url && (
-                                      <div className="relative flex-shrink-0">
-                                        <img src={getAssetUrl(q.image_url)} alt="" className="h-10 w-10 rounded object-cover border border-[#1D3557]/20" onError={(e) => { e.target.style.display = 'none'; }} />
-                                        <button type="button" onClick={() => updateQuestion(qIndex, 'image_url', '')} className="absolute -top-1 -right-1 bg-red-500 text-white rounded-full w-4 h-4 flex items-center justify-center text-xs">×</button>
-                                      </div>
-                                    )}
-                                  </div>
-                                </div>
-                                
-                                <div className="grid grid-cols-2 gap-2 mb-2">
-                                  <Select value={q.question_type} onValueChange={(v) => {
-                                    updateQuestion(qIndex, 'question_type', v);
-                                    // Reset correct_answer when type changes
-                                    if (v === 'true_false') {
-                                      updateQuestion(qIndex, 'correct_answer', '');
-                                    } else if (v === 'multi_select') {
-                                      updateQuestion(qIndex, 'correct_answer', []);
-                                    } else {
-                                      updateQuestion(qIndex, 'correct_answer', '');
-                                    }
-                                  }}>
-                                    <SelectTrigger className="border-2 border-[#1D3557]/30">
-                                      <SelectValue />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                      <SelectItem value="mcq">Multiple Choice</SelectItem>
-                                      <SelectItem value="multi_select">Multi-Select</SelectItem>
-                                      <SelectItem value="true_false">True/False</SelectItem>
-                                      <SelectItem value="value">Number Entry</SelectItem>
-                                    </SelectContent>
-                                  </Select>
-                                  <Input 
-                                    type="number" 
-                                    min="1"
-                                    placeholder="Reward (XP) *" 
-                                    value={q.points || ''} 
-                                    onChange={(e) => updateQuestion(qIndex, 'points', parseInt(e.target.value) || 0)}
-                                    className="border-2 border-[#1D3557]/30"
-                                  />
-                                </div>
-                                
-                                {/* MCQ Options with Radio for correct answer */}
-                                {q.question_type === 'mcq' && (
-                                  <div className="space-y-2">
-                                    <label className="text-xs text-[#3D5A80] font-medium">Options (select correct answer):</label>
-                                    {['A', 'B', 'C', 'D'].map((label, oIndex) => (
-                                      <div key={label} className="flex items-center gap-2">
-                                        <input
-                                          type="radio"
-                                          name={`mcq_teacher_${q.question_id}`}
-                                          checked={q.correct_answer === label}
-                                          onChange={() => updateQuestion(qIndex, 'correct_answer', label)}
-                                          className="w-4 h-4 text-[#06D6A0]"
-                                        />
-                                        <span className="font-bold text-[#1D3557] w-6">{label}.</span>
-                                        <Input
-                                          value={q.options?.[oIndex] || ''}
-                                          onChange={(e) => updateOption(qIndex, oIndex, e.target.value)}
-                                          placeholder={`Option ${label}`}
-                                          className="flex-1 border-2 border-[#1D3557]/30"
-                                        />
-                                      </div>
-                                    ))}
-                                  </div>
-                                )}
-                                
-                                {/* Multi-Select Options with Checkboxes */}
-                                {q.question_type === 'multi_select' && (
-                                  <div className="space-y-2">
-                                    <label className="text-xs text-[#3D5A80] font-medium">Options (select all correct answers):</label>
-                                    {['A', 'B', 'C', 'D'].map((label, oIndex) => (
-                                      <div key={label} className="flex items-center gap-2">
-                                        <input
-                                          type="checkbox"
-                                          checked={Array.isArray(q.correct_answer) && q.correct_answer.includes(label)}
-                                          onChange={(e) => {
-                                            const current = Array.isArray(q.correct_answer) ? q.correct_answer : [];
-                                            if (e.target.checked) {
-                                              updateQuestion(qIndex, 'correct_answer', [...current, label].sort());
-                                            } else {
-                                              updateQuestion(qIndex, 'correct_answer', current.filter(a => a !== label));
-                                            }
-                                          }}
-                                          className="w-4 h-4 text-[#06D6A0]"
-                                        />
-                                        <span className="font-bold text-[#1D3557] w-6">{label}.</span>
-                                        <Input
-                                          value={q.options?.[oIndex] || ''}
-                                          onChange={(e) => updateOption(qIndex, oIndex, e.target.value)}
-                                          placeholder={`Option ${label}`}
-                                          className="flex-1 border-2 border-[#1D3557]/30"
-                                        />
-                                      </div>
-                                    ))}
-                                  </div>
-                                )}
-                                
-                                {/* True/False Radio Buttons */}
-                                {q.question_type === 'true_false' && (
-                                  <div className="space-y-2">
-                                    <label className="text-xs text-[#3D5A80] font-medium">Select correct answer:</label>
-                                    <div className="flex gap-6">
-                                      <label className="flex items-center gap-2 cursor-pointer">
-                                        <input
-                                          type="radio"
-                                          name={`tf_teacher_${q.question_id}`}
-                                          checked={q.correct_answer === 'True'}
-                                          onChange={() => updateQuestion(qIndex, 'correct_answer', 'True')}
-                                          className="w-5 h-5 text-green-600"
-                                        />
-                                        <span className="font-bold text-green-600">True</span>
-                                      </label>
-                                      <label className="flex items-center gap-2 cursor-pointer">
-                                        <input
-                                          type="radio"
-                                          name={`tf_teacher_${q.question_id}`}
-                                          checked={q.correct_answer === 'False'}
-                                          onChange={() => updateQuestion(qIndex, 'correct_answer', 'False')}
-                                          className="w-5 h-5 text-red-600"
-                                        />
-                                        <span className="font-bold text-red-600">False</span>
-                                      </label>
-                                    </div>
-                                  </div>
-                                )}
-                                
-                                {/* Value Entry - Number with 2 decimal places */}
-                                {q.question_type === 'value' && (
-                                  <div>
-                                    <label className="text-xs text-[#3D5A80] font-medium">Correct Answer (number):</label>
-                                    <Input
-                                      type="number"
-                                      step="0.01"
-                                      value={q.correct_answer || ''}
-                                      onChange={(e) => {
-                                        const val = e.target.value;
-                                        // Allow up to 2 decimal places
-                                        if (val === '' || /^\d*\.?\d{0,2}$/.test(val)) {
-                                          updateQuestion(qIndex, 'correct_answer', val);
-                                        }
-                                      }}
-                                      placeholder="Enter the correct number"
-                                      className="mt-1 border-2 border-[#1D3557]/30"
-                                    />
-                                  </div>
-                                )}
-                              </div>
-                            ))}
-                          </div>
-                        </div>
+                        <QuestionsEditor
+                          questions={questForm.questions}
+                          setQuestions={(update) => setQuestForm(prev => ({ ...prev, questions: update(prev.questions) }))}
+                          namePrefix="teacher"
+                          pointsPlaceholder="Reward (XP) *"
+                          emptyText="No questions added. Students will complete the quest and earn the base reward."
+                        />
                         
                         <button onClick={handleCreateQuest} className="btn-primary w-full py-3">{editingQuest ? 'Update Quest' : 'Create Quest'}</button>
                       </div>
@@ -2010,15 +1748,13 @@ export default function TeacherDashboard({ user }) {
                               )}
                               
                               {/* Show options for MCQ/True-False */}
-                              {q.options && (
+                              {['mcq', 'multi_select', 'true_false'].includes(q.question_type) && (
                                 <div className="ml-7 space-y-1">
-                                  {q.options.map((opt, optIdx) => {
-                                    const isUserAnswer = q.question_type === 'multi_select' 
-                                      ? (q.user_answer || []).includes(optIdx)
-                                      : q.user_answer === optIdx;
-                                    const isCorrectAnswer = q.question_type === 'multi_select'
-                                      ? (q.correct_answer || []).includes(optIdx)
-                                      : q.correct_answer === optIdx;
+                                  {(q.question_type === 'true_false' ? ['True', 'False'] : q.options || []).map((opt, optIdx) => {
+                                    if (!opt) return null;
+                                    const letter = ['A', 'B', 'C', 'D'][optIdx];
+                                    const isUserAnswer = [].concat(q.user_answer ?? []).includes(opt);
+                                    const isCorrectAnswer = [].concat(q.correct_answer ?? []).some(c => c === opt || (q.question_type !== 'true_false' && c === letter));
                                     
                                     return (
                                       <div 
@@ -2039,14 +1775,14 @@ export default function TeacherDashboard({ user }) {
                                 </div>
                               )}
                               
-                              {/* Show text answer for fill_blank */}
-                              {q.question_type === 'fill_blank' && (
-                                <div className="ml-7 text-sm">
+                              {/* Typed answers, including Number Entry */}
+                              {['value', 'numeric', 'fill_blank'].includes(q.question_type) && (
+                                <div className="ml-7 text-sm" data-testid={`response-typed-answer-${q.question_id}`}>
                                   <div className="text-[#3D5A80]">
-                                    Student's answer: <span className={q.is_correct ? 'text-[#06D6A0] font-medium' : 'text-[#EE6C4D] line-through'}>{q.user_answer || '(no answer)'}</span>
+                                    Student's answer: <span className={q.is_correct ? 'text-[#06D6A0] font-medium' : 'text-[#EE6C4D]'}>{String(q.user_answer ?? '').trim() || '(no answer)'}</span>
                                   </div>
                                   {!q.is_correct && (
-                                    <div className="text-[#06D6A0] font-medium">Correct: {q.correct_answer}</div>
+                                    <div className="text-[#06D6A0] font-medium">Correct answer: {q.correct_answer}</div>
                                   )}
                                 </div>
                               )}
@@ -2082,7 +1818,7 @@ export default function TeacherDashboard({ user }) {
                                 correctAnswerText = String(q.correct_answer);
                               }
                             } else {
-                              correctAnswerText = String(q.correct_answer || '');
+                              correctAnswerText = String(q.correct_answer ?? '');
                             }
                             
                             return (
@@ -2212,7 +1948,7 @@ export default function TeacherDashboard({ user }) {
                                       <>
                                         {Object.entries(q.answer_distribution).map(([answer, count]) => {
                                           const percentage = q.total_attempts > 0 ? (count / q.total_attempts) * 100 : 0;
-                                          const isCorrectAnswer = String(answer) === String(q.correct_answer);
+                                          const isCorrectAnswer = String(answer).trim() !== '' && Number(answer) === Number(q.correct_answer);
                                           
                                           return (
                                             <div key={answer} className="flex items-center gap-2 text-xs">
@@ -2249,163 +1985,16 @@ export default function TeacherDashboard({ user }) {
           </DialogContent>
         </Dialog>
         
-        {/* Repository Picker Dialog - Using Portal to render outside Dialog tree */}
-        {showRepositoryPicker && createPortal(
-          <div 
-            className="fixed inset-0 bg-black/60 flex items-center justify-center p-4"
-            style={{ zIndex: 9999 }}
-            onClick={(e) => {
-              // Close if clicking backdrop and re-open quest dialog
-              if (e.target === e.currentTarget) {
-                setShowRepositoryPicker(false);
-                setPickingFor(null);
-                setShowCreateQuest(true);
-              }
-            }}
-          >
-            <div 
-              className="bg-white rounded-2xl max-w-4xl w-full max-h-[85vh] overflow-hidden flex flex-col shadow-2xl"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="p-4 border-b flex items-center justify-between bg-gradient-to-r from-[#1D3557] to-[#3D5A80]">
-                <div>
-                  <h2 className="text-xl font-bold text-white" style={{ fontFamily: 'Fredoka' }}>
-                    <FolderOpen className="w-5 h-5 inline mr-2" />
-                    Select {pickingFor === 'image' ? 'Image' : 'PDF'} from Repository
-                  </h2>
-                  <p className="text-white/70 text-sm">Click on a resource to select it</p>
-                </div>
-                <button 
-                  type="button"
-                  onClick={() => { setShowRepositoryPicker(false); setPickingFor(null); setShowCreateQuest(true); }}
-                  className="p-2 hover:bg-white/20 rounded-full text-white"
-                >
-                  <XCircle className="w-6 h-6" />
-                </button>
-              </div>
-
-              {/* Filters */}
-              <div className="p-4 border-b bg-gray-50 flex flex-wrap gap-3 items-center">
-                <div className="flex items-center gap-2">
-                  <Filter className="w-4 h-4 text-[#3D5A80]" />
-                  <span className="text-sm font-medium text-[#1D3557]">Filter:</span>
-                </div>
-                <select
-                  value={repoFilterTopic}
-                  onChange={(e) => {
-                    setRepoFilterTopic(e.target.value);
-                    setRepoFilterSubtopic('');
-                    fetchRepoSubtopics(e.target.value);
-                    setTimeout(fetchRepository, 100);
-                  }}
-                  className="px-3 py-1.5 border rounded-lg text-sm"
-                >
-                  <option value="">All Lessons</option>
-                  {repositoryTopics.map(t => (
-                    <option key={t.topic_id} value={t.topic_id}>{t.title}</option>
-                  ))}
-                </select>
-                {repoFilterTopic && (
-                  <select
-                    value={repoFilterSubtopic}
-                    onChange={(e) => {
-                      setRepoFilterSubtopic(e.target.value);
-                      setTimeout(fetchRepository, 100);
-                    }}
-                    className="px-3 py-1.5 border rounded-lg text-sm"
-                  >
-                    <option value="">All Lessons</option>
-                    {repositorySubtopics.map(s => (
-                      <option key={s.topic_id} value={s.topic_id}>{s.title}</option>
-                    ))}
-                  </select>
-                )}
-                <div className="flex-1 min-w-[200px]">
-                  <div className="relative">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-                    <input
-                      placeholder="Search by title or tags..."
-                      value={repoSearch}
-                      onChange={(e) => setRepoSearch(e.target.value)}
-                      className="w-full pl-9 pr-4 py-1.5 border rounded-lg text-sm"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* Items Grid */}
-              <div className="flex-1 overflow-y-auto p-4">
-                {filteredRepoItems.length === 0 ? (
-                  <div className="text-center py-12">
-                    <FolderOpen className="w-16 h-16 text-gray-300 mx-auto mb-4" />
-                    <h3 className="text-lg font-bold text-[#1D3557] mb-2">
-                      No {pickingFor === 'image' ? 'Images' : 'PDFs'} Available
-                    </h3>
-                    <p className="text-[#3D5A80] text-sm">
-                      {repoSearch || repoFilterTopic ? 'Try different filters' : 'Admin needs to upload resources first'}
-                    </p>
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-                    {filteredRepoItems.map(item => (
-                      <button 
-                        key={item.item_id}
-                        type="button"
-                        className="bg-white rounded-xl border-2 border-gray-200 overflow-hidden hover:border-[#06D6A0] hover:shadow-lg transition-all cursor-pointer group text-left"
-                        onClick={(e) => {
-                          e.preventDefault();
-                          e.stopPropagation();
-                          selectFromRepository(item);
-                        }}
-                        data-testid={`repo-item-${item.item_id}`}
-                      >
-                        <div className="h-32 bg-gray-100 flex items-center justify-center overflow-hidden pointer-events-none">
-                          {item.file_type === 'image' ? (
-                            <img 
-                              src={getAssetUrl(item.file_url)} 
-                              alt={item.title}
-                              className="w-full h-full object-cover group-hover:scale-105 transition-transform"
-                            />
-                          ) : (
-                            <FileText className="w-12 h-12 text-red-500" />
-                          )}
-                        </div>
-                        <div className="p-3 pointer-events-none">
-                          <h4 className="font-bold text-[#1D3557] text-sm truncate">{item.title}</h4>
-                          <p className="text-xs text-[#3D5A80] truncate">{item.topic_name} &gt; {item.subtopic_name}</p>
-                          <p className="text-xs text-[#3D5A80]/60 mt-1">Grade {item.min_grade}-{item.max_grade}</p>
-                          {item.tags?.length > 0 && (
-                            <div className="flex flex-wrap gap-1 mt-2">
-                              {item.tags.slice(0, 2).map((tag, idx) => (
-                                <span key={idx} className="px-1.5 py-0.5 bg-[#E0F7FA] text-[#1D3557] text-xs rounded">
-                                  {tag}
-                                </span>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {/* Footer */}
-              <div className="p-4 border-t bg-gray-50 flex items-center justify-between">
-                <span className="text-sm text-[#3D5A80]">
-                  {filteredRepoItems.length} {pickingFor === 'image' ? 'image(s)' : 'PDF(s)'} available
-                </span>
-                <button 
-                  type="button"
-                  onClick={() => { setShowRepositoryPicker(false); setPickingFor(null); setShowCreateQuest(true); }}
-                  className="px-4 py-2 bg-gray-200 hover:bg-gray-300 rounded-lg text-[#1D3557] font-medium"
-                >
-                  Cancel
-                </button>
-              </div>
-            </div>
-          </div>,
-          document.body
+        {pickingFor && (
+          <RepositoryPicker
+            fileType={pickingFor}
+            grade={classroomDetails?.classroom?.grade_level}
+            onSelect={selectFromRepository}
+            onClose={closeRepositoryPicker}
+          />
+        )}
+        {pendingResource && (
+          <QuestionMergePrompt resource={pendingResource} onChoose={(mode) => applyResourceQuestions(pendingResource, mode)} />
         )}
       </main>
       <DashboardFooter />

@@ -248,6 +248,8 @@ export default function QuestsPage({ user }) {
                   const wasSelected = result?.user_answer === option;
                   const isWrongSelection = wasSelected && !isCorrectOption;
                   
+                  if (!option) return null;
+                  
                   return (
                     <div 
                       key={i}
@@ -296,6 +298,8 @@ export default function QuestsPage({ user }) {
                   const isWrongSelection = wasSelected && !isCorrectOption;
                   const isMissed = isCorrectOption && !wasSelected;
                   
+                  if (!option) return null;
+                  
                   return (
                     <div 
                       key={i}
@@ -322,9 +326,9 @@ export default function QuestsPage({ user }) {
               </div>
             )}
             
-            {question_type === 'numeric' && (
-              <div className={`p-3 rounded-xl border-2 ${result?.is_correct ? 'border-[#06D6A0] bg-[#06D6A0]/20' : 'border-[#EE6C4D] bg-[#EE6C4D]/10'}`}>
-                <p className="text-sm text-[#3D5A80]">Your answer: <span className={result?.is_correct ? 'text-[#06D6A0] font-bold' : 'text-[#EE6C4D]'}>{result?.user_answer}</span></p>
+            {(question_type === 'value' || question_type === 'numeric') && (
+              <div data-testid={`value-result-${question_id}`} className={`p-3 rounded-xl border-2 ${result?.is_correct ? 'border-[#06D6A0] bg-[#06D6A0]/20' : 'border-[#EE6C4D] bg-[#EE6C4D]/10'}`}>
+                <p className="text-sm text-[#3D5A80]">Your answer: <span className={result?.is_correct ? 'text-[#06D6A0] font-bold' : 'text-[#EE6C4D]'}>{String(result?.user_answer ?? '').trim() || '(no answer)'}</span></p>
                 {!result?.is_correct && (
                   <p className="text-sm text-[#06D6A0] font-bold mt-1">Correct answer: {result?.correct_answer}</p>
                 )}
@@ -335,7 +339,7 @@ export default function QuestsPage({ user }) {
           <>
             {question_type === 'mcq' && (
               <div className="space-y-2">
-                {options?.map((option, i) => (
+                {options?.map((option, i) => option && (
                   <label 
                     key={i}
                     className={`flex items-center gap-3 p-3 rounded-xl border-2 cursor-pointer transition-colors ${
@@ -361,7 +365,7 @@ export default function QuestsPage({ user }) {
             {question_type === 'multi_select' && (
               <div className="space-y-2">
                 <p className="text-xs text-[#3D5A80] mb-2">Select all that apply:</p>
-                {options?.map((option, i) => (
+                {options?.map((option, i) => option && (
                   <label 
                     key={i}
                     className={`flex items-center gap-3 p-3 rounded-xl border-2 cursor-pointer transition-colors ${

@@ -6,6 +6,8 @@ import {
 } from 'lucide-react';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
+import { Switch } from '../components/ui/switch';
+import { QuestionsEditor, padOptions } from '@/components/QuestionsEditor';
 import { toast } from 'sonner';
 import { useAdminBackgroundSync } from '@/hooks/useAdminBackgroundSync';
 
@@ -42,7 +44,9 @@ export default function AdminTeacherRepository() {
     max_grade: 5,
     tags: '',
     school_visibility: 'all',
-    visible_to_schools: []
+    visible_to_schools: [],
+    questions: [],
+    is_published: false
   });
   const [uploading, setUploading] = useState(false);
 
@@ -144,7 +148,7 @@ export default function AdminTeacherRepository() {
       return;
     }
     if (!formData.topic_id || !formData.subtopic_id) {
-      toast.error('Please select topic and subtopic');
+      toast.error('Please select chapter and lesson');
       return;
     }
 
@@ -212,7 +216,9 @@ export default function AdminTeacherRepository() {
       max_grade: item.max_grade,
       tags: (item.tags || []).join(', '),
       school_visibility: item.school_visibility || 'all',
-      visible_to_schools: item.visible_to_schools || []
+      visible_to_schools: item.visible_to_schools || [],
+      questions: (item.questions || []).map(q => ({ ...q, question_id: crypto.randomUUID(), options: padOptions(q.options) })),
+      is_published: item.is_published !== false
     });
     fetchSubtopics(item.topic_id);
     setShowAddDialog(true);
@@ -230,7 +236,9 @@ export default function AdminTeacherRepository() {
       max_grade: 5,
       tags: '',
       school_visibility: 'all',
-      visible_to_schools: []
+      visible_to_schools: [],
+      questions: [],
+      is_published: false
     });
     setSubtopics([]);
   };
@@ -466,6 +474,9 @@ export default function AdminTeacherRepository() {
                       <span className="text-sm text-gray-500">PDF Document</span>
                     </div>
                   )}
+                  <span className={`absolute top-2 left-2 px-2 py-1 text-xs font-bold rounded-full ${item.is_published === false ? 'bg-amber-100 text-amber-800' : 'bg-green-100 text-green-700'}`} data-testid={`repo-status-${item.item_id}`}>
+                    {item.is_published === false ? 'Draft' : 'Published'}
+                  </span>
                   <div className="absolute top-2 right-2 flex gap-1">
                     <span className={`px-2 py-1 text-xs rounded-full ${
                       item.file_type === 'image' ? 'bg-blue-100 text-blue-700' : 'bg-red-100 text-red-700'
@@ -486,6 +497,9 @@ export default function AdminTeacherRepository() {
                   <p className="text-sm text-[#3D5A80] line-clamp-2 h-10">{item.description || 'No description'}</p>
                   
                   <div className="mt-3 space-y-1 text-xs text-gray-500">
+                    {item.questions?.length > 0 && (
+                      <p className="font-bold text-[#1D3557]">{item.questions.length} question{item.questions.length === 1 ? '' : 's'}</p>
+                    )}
                     <div className="flex items-center gap-1">
                       <BookOpen className="w-3 h-3" />
                       <span className="truncate">{item.topic_name} &gt; {item.subtopic_name}</span>
@@ -522,6 +536,7 @@ export default function AdminTeacherRepository() {
                       size="sm" 
                       className="flex-1"
                       onClick={() => handleEdit(item)}
+                      data-testid={`repo-edit-${item.item_id}`}
                     >
                       <Edit className="w-3 h-3 mr-1" />
                       Edit
@@ -664,7 +679,7 @@ export default function AdminTeacherRepository() {
                     required
                     disabled={!formData.topic_id}
                   >
-                    <option value="">Select Chapter</option>
+                    <option value="">Select Lesson</option>
                     {subtopics.map(s => (
                       <option key={s.topic_id} value={s.topic_id}>{s.title}</option>
                     ))}
@@ -708,6 +723,26 @@ export default function AdminTeacherRepository() {
                   onChange={(e) => setFormData(prev => ({ ...prev, tags: e.target.value }))}
                   placeholder="e.g., savings, piggy bank, coins"
                 />
+              </div>
+
+              <QuestionsEditor
+                questions={formData.questions}
+                setQuestions={(update) => setFormData(prev => ({ ...prev, questions: update(prev.questions) }))}
+                namePrefix="repo"
+                pointsPlaceholder="XP (5 if empty)"
+                emptyText="No questions. Teachers will get only the file."
+              />
+
+              <div className="flex items-center gap-3 border rounded-lg p-3">
+                <Switch
+                  checked={formData.is_published}
+                  onCheckedChange={(checked) => setFormData(prev => ({ ...prev, is_published: checked }))}
+                  data-testid="repo-publish-switch"
+                />
+                <div>
+                  <p className="text-sm font-bold text-[#1D3557]" data-testid="repo-publish-label">{formData.is_published ? 'Published' : 'Draft'}</p>
+                  <p className="text-xs text-gray-500">{formData.is_published ? 'Teachers can see and use this resource.' : 'Hidden from teachers until you publish it.'}</p>
+                </div>
               </div>
 
               {/* Submit */}

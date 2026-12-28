@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 import uuid
 from services.object_storage import put_object
+from services.repository_questions import clean_questions, with_defaults
 
 router = APIRouter(tags=["repository"])
 
@@ -98,7 +99,7 @@ async def get_repository_items(
     topics = await db.content_topics.find({"parent_id": None}, {"_id": 0, "topic_id": 1, "title": 1}).to_list(length=None)
     
     return {
-        "items": items,
+        "items": with_defaults(items),
         "total": len(items),
         "topics": topics
     }
@@ -164,6 +165,8 @@ async def create_repository_item(request: Request):
         "school_visibility": data.get("school_visibility", "all"),  # 'all' or 'specific'
         "visible_to_schools": data.get("visible_to_schools", []),   # list of school_ids
         "is_active": True,
+        "questions": clean_questions(data.get("questions", [])),
+        "is_published": data.get("is_published") is True,
         "created_at": datetime.now(timezone.utc).isoformat(),
         "updated_at": datetime.now(timezone.utc).isoformat()
     }
@@ -234,6 +237,11 @@ async def update_repository_item(request: Request, item_id: str):
     for field in allowed_fields:
         if field in data:
             update_data[field] = data[field]
+    
+    if "questions" in data:
+        update_data["questions"] = clean_questions(data["questions"])
+    if "is_published" in data:
+        update_data["is_published"] = data["is_published"] is True
     
     # Update topic/subtopic names
     if "topic_id" in data:
@@ -315,6 +323,8 @@ async def teacher_get_repository(
                 return {"items": [], "topics": [], "access_denied": True, "message": "Repository is not available for your school"}
     
     query = {"is_active": True}
+    if user.get("role") == "teacher":
+        query["is_published"] = {"$ne": False}
     
     # Filter by school visibility
     teacher_school_id = user.get("school_id", "")
@@ -358,7 +368,7 @@ async def teacher_get_repository(
     topics = await db.content_topics.find({"parent_id": None}, {"_id": 0, "topic_id": 1, "title": 1}).to_list(length=None)
     
     return {
-        "items": items,
+        "items": with_defaults(items),
         "total": len(items),
         "topics": topics
     }
