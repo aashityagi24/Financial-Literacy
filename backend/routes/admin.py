@@ -1,5 +1,5 @@
 """Admin routes - User management, stats, content administration"""
-from zoneinfo import ZoneInfo
+from services.stock_prices import IST, SESSIONS, record_price, today_ist
 from fastapi import APIRouter, HTTPException, Request, UploadFile, File
 from pydantic import BaseModel
 from typing import Optional, List, Dict, Any
@@ -19,8 +19,6 @@ def get_db():
     if _db is None:
         raise RuntimeError("Database not initialized")
     return _db
-
-IST = ZoneInfo("Asia/Kolkata")
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
@@ -1271,14 +1269,7 @@ async def admin_apply_stock_news(news_id: str, request: Request):
     stocks = await db.investment_stocks.find(query, {"_id": 0, "stock_id": 1, "current_price": 1}).to_list(None)
     for stock in stocks:
         price = round(max(1, stock["current_price"] * (1 + direction * percent / 100)), 2)
-        entry = {"date": datetime.now(IST).strftime("%Y-%m-%d"), "price": price, "close_price": price, "timestamp": now}
-        await db.investment_stocks.update_one(
-            {"stock_id": stock["stock_id"]},
-            {
-                "$set": {"current_price": price, "last_price_update": now},
-                "$push": {"price_history": {"$each": [entry], "$slice": -30}}
-            }
-        )
+        await record_price(db, stock, price)
     
     await db.stock_news.update_one(
         {"news_id": news_id},
@@ -1397,7 +1388,6 @@ async def admin_simulate_fluctuation(request: Request):
     await require_admin(request)
     
     import random
-    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     
     stocks = await db.investment_stocks.find({"is_active": True}).to_list(100)
     if not stocks:
@@ -1412,47 +1402,7 @@ async def admin_simulate_fluctuation(request: Request):
         new_price = max(stock.get("min_price", 1), min(new_price, stock.get("max_price", 1000)))
         new_price = round(new_price, 2)
         
-        # Create price history entry
-        price_entry = {
-            "date": today,
-            "price": new_price,
-            "close_price": new_price,
-            "timestamp": datetime.now(timezone.utc).isoformat()
-        }
-        
-        # Update investment_stocks
-        await db.investment_stocks.update_one(
-            {"stock_id": stock["stock_id"]},
-            {
-                "$set": {
-                    "current_price": new_price,
-                    "last_price_update": datetime.now(timezone.utc).isoformat()
-                },
-                "$push": {
-                    "price_history": {
-                        "$each": [price_entry],
-                        "$slice": -30
-                    }
-                }
-            }
-        )
-        
-        # Also update admin_stocks
-        await db.admin_stocks.update_one(
-            {"stock_id": stock["stock_id"]},
-            {
-                "$set": {
-                    "current_price": new_price,
-                    "last_price_update": datetime.now(timezone.utc).isoformat()
-                },
-                "$push": {
-                    "price_history": {
-                        "$each": [price_entry],
-                        "$slice": -30
-                    }
-                }
-            }
-        )
+        await record_price(db, stock, new_price)
     
     return {"message": f"Simulated fluctuation for {len(stocks)} stocks"}
 
@@ -1496,7 +1446,7 @@ async def admin_get_scheduler_logs(request: Request):
     logs = await db.scheduler_logs.find(
         {},
         {"_id": 0}
-    ).sort("timestamp", -1).limit(50).to_list(50)
+    ).sort("created_at", -1).limit(50).to_list(50)
     return logs
 
 @router.get("/investments/scheduler-status")
@@ -1506,15 +1456,22 @@ async def admin_get_scheduler_status(request: Request):
     db = get_db()
     await require_admin(request)
     
-    last_run = await db.scheduler_logs.find_one(
-        {},
-        sort=[("timestamp", -1)]
+    runs = {"task": {"$regex": "^stock_fluctuation_"}, "status": "success"}
+    last_run = await db.scheduler_logs.find_one(runs, {"_id": 0}, sort=[("created_at", -1)])
+    now = datetime.now(IST)
+    next_run = min(
+        t if t > now else t + timedelta(days=1)
+        for t in (
+            now.replace(hour=int(at[:2]), minute=int(at[3:]), second=0, microsecond=0)
+            for at in SESSIONS.values()
+        )
     )
-    
+    last_at = datetime.fromisoformat(last_run["created_at"]) if last_run else None
     return {
-        "status": "active",
-        "last_run": last_run.get("timestamp") if last_run else None,
-        "last_job": last_run.get("job_name") if last_run else None
+        "scheduler_running": bool(last_at) and datetime.now(timezone.utc) - last_at < timedelta(hours=24),
+        "ran_today": bool(last_run) and last_run["date"] == today_ist(),
+        "last_run": last_run,
+        "jobs": [{"id": "stock_prices", "next_run_time": next_run.isoformat()}],
     }
 
 # ============== SITE SETTINGS (Walkthrough Video, etc.) ==============

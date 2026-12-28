@@ -170,6 +170,7 @@ A gamified financial literacy learning application for children (K-5) with disti
 - **Subscriptions**: `is_active` is the admin on/off switch, not expiry; every access check also requires `end_date` in the future.
 - **Child access (Dec 2026)**: a child is active when any linked parent has an active base plan (`services/subscription_access.py`), used by `/auth/me` and Google sign-in.
 - **Child plan-ended screen (Dec 2026)**: `AskParentGate` (no prices); parents still get the pricing gate.
+- **Daily stock prices (Dec 2026)**: `.emergent/crons.yml` calls `/api/cron/stock-prices/{opening,midday,closing}` at 7:15, 12:00, 16:30 IST (`WEBHOOK_CRON_SECRET`). `services/stock_prices.py` records every price move with its `open_price`, which gives today's change.
 - See `CHANGELOG.md` for the full chronological implementation log and `ROADMAP.md` for the prioritized backlog.
 
 ## Performance Architecture (Oct–Nov 2026)

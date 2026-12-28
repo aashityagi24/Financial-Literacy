@@ -272,9 +272,9 @@ export default function AdminInvestmentManagement({ user }) {
                   <h3 className="font-bold">Daily Price Fluctuation</h3>
                   <p className="text-sm opacity-90">
                     {schedulerStatus.scheduler_running ? (
-                      <>Automatic daily updates at 6:00 AM UTC (11:30 AM IST)</>
+                      <>Automatic updates at 7:15 AM, 12:00 PM and 4:30 PM IST</>
                     ) : (
-                      <>Scheduler not running</>
+                      <>No automatic update in the last 24 hours</>
                     )}
                   </p>
                 </div>
@@ -305,8 +305,8 @@ export default function AdminInvestmentManagement({ user }) {
         <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-6">
           <h3 className="font-bold text-blue-800 mb-1">Investment System</h3>
           <p className="text-sm text-blue-700">
-            <strong>Plants</strong> (for K-2): Seeds grow over time based on growth rate. 
-            <strong> Stocks</strong> (for 3-5): Prices fluctuate daily based on volatility. 
+            <strong>Plants</strong> (for Grades 1-5): Seeds grow over time based on growth rate. 
+            <strong> Stocks</strong> (for Grades 6-9): Prices move three times a day based on volatility. 
             Click &quot;Simulate Market Day&quot; to manually trigger price changes, or wait for the automated daily update.
           </p>
         </div>

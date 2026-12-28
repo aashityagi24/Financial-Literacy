@@ -5,6 +5,7 @@ import uuid
 import pytz
 
 from services.grade_features import require_stocks
+from services.stock_prices import add_daily_change
 
 _db = None
 
@@ -86,43 +87,19 @@ async def get_stocks_list(request: Request, category_id: str = None):
            (max_g is None and min_g is not None and grade >= min_g):
             filtered_stocks.append(stock)
     
-    # Get today's date in IST for daily tracking
-    ist = pytz.timezone('Asia/Kolkata')
-    today_ist = datetime.now(ist).strftime("%Y-%m-%d")
-    
     for stock in filtered_stocks:
         history = stock.get("price_history", [])[-10:]
         stock["recent_history"] = history
         
-        # Get today's opening price (first price of the day)
-        today_history = [h for h in history if h.get("date", "").startswith(today_ist)]
-        if today_history:
-            stock["opening_price"] = today_history[0].get("price", stock["current_price"])
-            stock["closing_price"] = stock["current_price"]  # Current price is the latest
-        else:
-            # If no history today, use previous close or current price
-            stock["opening_price"] = stock.get("previous_close", stock["current_price"])
-            stock["closing_price"] = stock["current_price"]
+        add_daily_change(stock)
+        stock["closing_price"] = stock["current_price"]
         
-        # Daily change (from today's opening)
-        stock["daily_change"] = round(stock["current_price"] - stock["opening_price"], 2)
-        stock["daily_change_percent"] = round((stock["daily_change"] / stock["opening_price"] * 100), 2) if stock["opening_price"] > 0 else 0
-        
-        # Previous close for reference
         if len(history) >= 2:
-            # Find the last entry from a previous day
-            prev_day_entries = [h for h in history if not h.get("date", "").startswith(today_ist)]
-            if prev_day_entries:
-                stock["previous_close"] = prev_day_entries[-1].get("close_price", prev_day_entries[-1].get("price", stock["current_price"]))
-            else:
-                stock["previous_close"] = history[-2].get("close_price", history[-2].get("price", stock["current_price"]))
-            
             prev = history[-2].get("price", stock["current_price"])
             curr = stock["current_price"]
             stock["price_change"] = round(curr - prev, 2)
             stock["price_change_percent"] = round((curr - prev) / prev * 100, 2) if prev > 0 else 0
         else:
-            stock["previous_close"] = stock["current_price"]
             stock["price_change"] = 0
             stock["price_change_percent"] = 0
     
@@ -142,10 +119,6 @@ async def get_portfolio(request: Request):
     
     total_invested = 0
     total_current = 0
-    
-    # Get today's date in IST for daily tracking
-    ist = pytz.timezone('Asia/Kolkata')
-    today_ist = datetime.now(ist).strftime("%Y-%m-%d")
     
     for holding in holdings:
         # Try investment_stocks first, then admin_stocks
@@ -171,17 +144,9 @@ async def get_portfolio(request: Request):
             else:
                 holding["profit_loss_percent"] = 0
             
-            # Calculate daily change
-            history = stock.get("price_history", [])
-            today_history = [h for h in history if h.get("date", "").startswith(today_ist)]
-            if today_history:
-                opening_price = today_history[0].get("price", stock["current_price"])
-            else:
-                opening_price = stock.get("previous_close", stock["current_price"])
-            
-            holding["opening_price"] = opening_price
-            holding["daily_change"] = round(stock["current_price"] - opening_price, 2)
-            holding["daily_change_percent"] = round((holding["daily_change"] / opening_price * 100), 2) if opening_price > 0 else 0
+            add_daily_change(stock)
+            for field in ("opening_price", "daily_change", "daily_change_percent"):
+                holding[field] = stock[field]
             holding["daily_change_value"] = round(holding["daily_change"] * holding["quantity"], 2)
             
             # Previous close
@@ -194,7 +159,7 @@ async def get_portfolio(request: Request):
                 "name": stock.get("name"),
                 "category_emoji": stock.get("category_emoji"),
                 "current_price": stock.get("current_price"),
-                "opening_price": opening_price,
+                "opening_price": stock["opening_price"],
                 "previous_close": stock.get("previous_close", stock["current_price"])
             }
             
@@ -463,6 +428,8 @@ async def get_stock_details(stock_id: str, request: Request):
         stock = await db.admin_stocks.find_one({"stock_id": stock_id}, {"_id": 0})
     if not stock:
         raise HTTPException(status_code=404, detail="Stock not found")
+    
+    add_daily_change(stock)
     
     # Add price history if available
     history = stock.get("price_history", [])

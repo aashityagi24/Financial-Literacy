@@ -1,0 +1,25 @@
+crons:
+  - name: stock-prices-opening
+    description: "Moves stock prices at market opening, 7:15am India time"
+    cron: "15 7 * * *"
+    timezone: "Asia/Kolkata"
+    # Cron endpoints must ack 2xx immediately; enqueue/background the actual work.
+    endpoint: "{{BASE_URL}}/api/cron/stock-prices/opening"
+    method: POST
+    enabled: true
+  - name: stock-prices-midday
+    description: "Moves stock prices at midday, 12:00pm India time"
+    cron: "0 12 * * *"
+    timezone: "Asia/Kolkata"
+    # Cron endpoints must ack 2xx immediately; enqueue/background the actual work.
+    endpoint: "{{BASE_URL}}/api/cron/stock-prices/midday"
+    method: POST
+    enabled: true
+  - name: stock-prices-closing
+    description: "Moves stock prices near market close, 4:30pm India time"
+    cron: "30 16 * * *"
+    timezone: "Asia/Kolkata"
+    # Cron endpoints must ack 2xx immediately; enqueue/background the actual work.
+    endpoint: "{{BASE_URL}}/api/cron/stock-prices/closing"
+    method: POST
+    enabled: true

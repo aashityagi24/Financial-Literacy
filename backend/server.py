@@ -185,6 +185,7 @@ from routes import child as child_routes
 from routes import learning as learning_routes
 from routes import uploads as upload_routes
 from routes import stocks as stocks_routes
+from routes import cron as cron_routes
 from routes import content as content_routes
 from routes import student as student_routes
 from routes import lending as lending_routes
@@ -212,6 +213,7 @@ admin_routes.init_db(db)
 child_routes.init_db(db)
 learning_routes.init_db(db)
 stocks_routes.init_db(db)
+cron_routes.init_db(db)
 content_routes.init_db(db)
 student_routes.init_db(db)
 lending_routes.init_db(db)
@@ -238,6 +240,7 @@ api_router.include_router(child_routes.router)
 api_router.include_router(learning_routes.router)
 api_router.include_router(upload_routes.router)
 api_router.include_router(stocks_routes.router)
+api_router.include_router(cron_routes.router)
 api_router.include_router(content_routes.router)
 api_router.include_router(student_routes.router)
 api_router.include_router(lending_routes.router)
@@ -1503,137 +1506,10 @@ logger = logging.getLogger(__name__)
 # Initialize the scheduler
 scheduler = AsyncIOScheduler()
 
-async def stock_price_fluctuation(session_name: str):
-    """
-    Automated stock price fluctuation.
-    Runs 3 times daily at:
-    - 7:15 AM IST (opening)
-    - 12:00 PM IST (midday)
-    - 4:30 PM IST (near closing)
-    """
-    logger.info(f"Running stock price fluctuation ({session_name})...")
-    
-    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-    task_id = f"stock_fluctuation_{session_name}"
-    
-    # Check if already run this session today
-    last_run = await db.scheduler_logs.find_one({"task": task_id, "date": today})
-    if last_run:
-        logger.info(f"Stock fluctuation ({session_name}) already ran today ({today}). Skipping.")
-        return
-    
-    try:
-        # Update all active stocks
-        stocks = await db.investment_stocks.find(
-            {"$or": [{"is_active": True}, {"is_active": {"$exists": False}}]}
-        ).to_list(200)
-        updated_stocks = 0
-        
-        for stock in stocks:
-            # Random price change based on volatility
-            volatility = stock.get("volatility", 0.05)
-            # Divide volatility by 3 since we fluctuate 3 times a day
-            session_volatility = volatility / 3
-            change_percent = random.uniform(-session_volatility, session_volatility)
-            current_price = stock.get("current_price", stock.get("base_price", 10))
-            new_price = max(1.0, current_price * (1 + change_percent))  # Minimum price 1 XP
-            new_price = round(new_price, 2)
-            
-            # Create price history entry for embedded array
-            price_entry = {
-                "date": today,
-                "price": new_price,
-                "close_price": new_price,
-                "timestamp": datetime.now(timezone.utc).isoformat()
-            }
-            
-            # Update stock price and add to embedded price_history array
-            await db.investment_stocks.update_one(
-                {"stock_id": stock["stock_id"]},
-                {
-                    "$set": {
-                        "current_price": new_price,
-                        "last_price_update": datetime.now(timezone.utc).isoformat()
-                    },
-                    "$push": {
-                        "price_history": {
-                            "$each": [price_entry],
-                            "$slice": -30  # Keep last 30 entries
-                        }
-                    }
-                }
-            )
-            
-            # Also update admin_stocks if it exists there
-            await db.admin_stocks.update_one(
-                {"stock_id": stock["stock_id"]},
-                {
-                    "$set": {
-                        "current_price": new_price,
-                        "last_price_update": datetime.now(timezone.utc).isoformat()
-                    },
-                    "$push": {
-                        "price_history": {
-                            "$each": [price_entry],
-                            "$slice": -30
-                        }
-                    }
-                }
-            )
-            
-            # Record in detailed price history collection (for analytics)
-            await db.stock_price_history.update_one(
-                {"stock_id": stock["stock_id"], "date": today},
-                {
-                    "$set": {
-                        "close_price": new_price,
-                        "last_update": datetime.now(timezone.utc).isoformat()
-                    },
-                    "$max": {"high_price": new_price},
-                    "$min": {"low_price": new_price},
-                    "$setOnInsert": {
-                        "history_id": f"hist_{uuid.uuid4().hex[:12]}",
-                        "stock_id": stock["stock_id"],
-                        "open_price": current_price,
-                        "date": today,
-                        "created_at": datetime.now(timezone.utc).isoformat()
-                    }
-                },
-                upsert=True
-            )
-            
-            updated_stocks += 1
-        
-        # Log successful run
-        await db.scheduler_logs.insert_one({
-            "log_id": f"log_{uuid.uuid4().hex[:12]}",
-            "task": task_id,
-            "date": today,
-            "status": "success",
-            "details": {
-                "session": session_name,
-                "stocks_updated": updated_stocks
-            },
-            "created_at": datetime.now(timezone.utc).isoformat()
-        })
-        
-        logger.info(f"Stock fluctuation ({session_name}) completed: {updated_stocks} stocks updated")
-        
-    except Exception as e:
-        logger.error(f"Stock fluctuation ({session_name}) failed: {str(e)}")
-        await db.scheduler_logs.insert_one({
-            "log_id": f"log_{uuid.uuid4().hex[:12]}",
-            "task": task_id,
-            "date": today,
-            "status": "failed",
-            "error": str(e),
-            "created_at": datetime.now(timezone.utc).isoformat()
-        })
-
 async def daily_market_simulation():
     """
     Legacy daily simulation - now also updates plant growth values.
-    Stock fluctuations are handled separately by stock_price_fluctuation()
+    Stock prices are moved by /api/cron/stock-prices (.emergent/crons.yml)
     """
     logger.info("Running daily plant growth update...")
     
@@ -1883,32 +1759,6 @@ async def startup_scheduler():
     if result.modified_count > 0:
         logger.info(f"Migrated {result.modified_count} 'giving' accounts to 'gifting'")
     
-    # Stock Price Fluctuations - 3 times daily in IST
-    # IST = UTC + 5:30
-    # 7:15 AM IST = 1:45 AM UTC
-    scheduler.add_job(
-        lambda: asyncio.create_task(stock_price_fluctuation("opening")),
-        CronTrigger(hour=1, minute=45),
-        id="stock_fluctuation_opening",
-        replace_existing=True
-    )
-    
-    # 12:00 PM IST = 6:30 AM UTC
-    scheduler.add_job(
-        lambda: asyncio.create_task(stock_price_fluctuation("midday")),
-        CronTrigger(hour=6, minute=30),
-        id="stock_fluctuation_midday",
-        replace_existing=True
-    )
-    
-    # 4:30 PM IST = 11:00 AM UTC
-    scheduler.add_job(
-        lambda: asyncio.create_task(stock_price_fluctuation("closing")),
-        CronTrigger(hour=11, minute=0),
-        id="stock_fluctuation_closing",
-        replace_existing=True
-    )
-    
     # Daily plant growth update at 6:00 AM UTC
     scheduler.add_job(
         daily_market_simulation,
@@ -1950,19 +1800,8 @@ async def startup_scheduler():
     )
     
     scheduler.start()
-    logger.info("Schedulers started: stock fluctuations (7:15 AM, 12:00 PM, 4:30 PM IST), plant update (6 AM UTC), quest reminders (7 PM UTC), chore reset (00:30 UTC), allowances (00:30 UTC), loan checks (8 AM IST)")
+    logger.info("Schedulers started: plant update (6 AM UTC), quest reminders (7 PM UTC), chore reset (00:30 UTC), allowances (00:30 UTC), loan checks (8 AM IST)")
     
-    # Run opening fluctuation on startup if market just opened
-    current_ist_hour = get_ist_hour()
-    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-    
-    # If between 7 AM and 8 AM IST and opening hasn't run
-    if 7 <= current_ist_hour < 8:
-        last_opening = await db.scheduler_logs.find_one({"task": "stock_fluctuation_opening", "date": today})
-        if not last_opening:
-            logger.info("Running opening stock fluctuation on startup...")
-            await stock_price_fluctuation("opening")
-
 async def check_loan_due_dates():
     """Check loan due dates and send reminders/mark bad debts"""
     try:
