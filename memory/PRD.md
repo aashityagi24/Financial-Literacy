@@ -173,6 +173,10 @@ A gamified financial literacy learning application for children (K-5) with disti
 - **Daily stock prices (Dec 2026)**: `.emergent/crons.yml` calls `/api/cron/stock-prices/{opening,midday,closing}` at 7:15, 12:00, 16:30 IST (`WEBHOOK_CRON_SECRET`). `services/stock_prices.py` records every price move with its `open_price`, which gives today's change.
 - **Automatic stock news (Dec 2026)**: each cron session publishes the admin's saved stories (`services/stock_news.py`, no AI), 2-3 a day, no company twice a day, never-used first then longest unused. Excludes predictions, hidden, future-dated and no-impact stories; a market-wide story counts separately (max one a day). Skips stories that would push a price beyond 3x or below 1/3 of base. On/off switch in Admin > Stocks > News (`/api/admin/stock-news/auto`). Children's feed hides stories not yet published.
 - **Price move reasons (Dec 2026)**: stock cards and details show today's story (`today_stories`, via `news_id` on price moves), or "normal daily ups and downs".
+- **Quest marking (Dec 2026)**: `services/quest_marking.py` is shared by child submit and teacher responses; Number Entry compares as numbers. Child quest lists never include `correct_answer`.
+- **Repository questions and drafts (Dec 2026)**: resources have `questions` (`services/repository_questions.py`) and `is_published` (new = Draft; missing = Published; teachers see Published only). Shared editor `QuestionsEditor.jsx`; picker `RepositoryPicker.jsx` with preview; selecting a resource copies questions into the teacher's quest (add/replace/keep prompt).
+- Open (not fixed, reported to user): `/child/quests-new/{id}/submit` stub rewards without marking; teacher quest create/update does not validate question shape; blank option rows in teacher answer analytics; upload endpoints have no auth.
+- Preview repository access is `specific` with no schools, so the test teacher sees no repository button until changed.
 - See `CHANGELOG.md` for the full chronological implementation log and `ROADMAP.md` for the prioritized backlog.
 
 ## Performance Architecture (Oct–Nov 2026)

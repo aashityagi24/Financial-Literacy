@@ -1,0 +1,30 @@
+{
+  "summary": "Tested the Teacher Repository questions + Number Entry (value) marking changes end-to-end. Wrote 20 pytest tests (all pass) covering: repo questions of all 4 types (mcq/multi_select/true_false/value) with validation 400s (bad type, >4 options, mcq letter on empty option, non-numeric value), is_published default (false) on POST, is_published/questions preserved when not sent on PUT, legacy docs returned with defaults, authorization matrix (child/parent/anon blocked on admin + teacher endpoints; teacher blocked on admin), teacher never sees drafts across filters (empty/file_type/grade/topic_id/subtopic_id/search), child endpoints never leak correct_answer in /child/quests-new or /child/quests, value marking accepts '14', '14.0', ' 14 ', 0 (both number and string correct_answer), wrong value shows user_answer + correct_answer, teacher /quests/{id}/responses marks value is_correct correctly. UI verified: Admin Repository form has repo-publish-switch defaulting to Draft, repo-status-{item_id} badges, Questions section. Teacher Create Quest -> 'Select from Repository' opens the picker (repo-picker), shows description + 'N ready questions', filter labelled 'Chapter' refreshes list, Preview button opens full view with questions + answers visible to teacher, Back + Select work, Selecting a resource copies title/description/image + questions (as Number Entry, 5 XP default) into the form. Access settings were snapshotted (visibility=specific) and restored after testing.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Repository Picker Preview", "issues": ["Shows 'Answer: X' in green but no explicit 'Correct answer:' label; requirement says preview should show 'questions AND answers' which it does, so this is fine, just noting label wording."]}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_repository_questions_flow.py",
+    "/app/test_reports/pytest/repo_questions.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "Two separate 'submit quest' endpoints exist: POST /api/child/quests/{quest_id}/submit (routes/quests.py; the real one used by QuestsPage.jsx that actually marks answers) and POST /api/child/quests-new/{quest_id}/submit (routes/child.py; a stub that ignores answers and returns a flat reward). The /quests-new/{id}/submit stub bypasses all answer marking and is-answer-correct logic. If any UI or future code hits that path, score will be 0 and marking will be wrong. Recommend removing the stub or redirecting it to the real handler.",
+    "quest_marking.is_answer_correct: for multi_select the sorted-compare uses `sorted(correct)` as-is which breaks if options letters are stored as list of strings but user submits the OPTION TEXT list — your sorted(user)==sorted(option_text(c) for c in correct) handles that OK, but when correct is not a list the branch wraps to [correct], which still works. Good.",
+    "routes/teacher.py create_teacher_quest generates its own question_id and does not re-validate question shape with the shared services/repository_questions.clean_questions. Teacher can post malformed questions (e.g., mcq with invalid letter) without a 400. Consider sharing the validator between admin repository and teacher quest create.",
+    "routes/repository.py admin POST ignores the submitted item['is_published'] when it's not boolean True (uses `is True`). Any truthy string 'true' would still be stored False. Minor but worth matching the PUT branch which does `data['is_published'] is True` consistently (same behavior)."
+  ],
+  "updated_files": ["/app/backend/tests/test_repository_questions_flow.py"],
+  "success_rate": {"backend": "100% (20/20)", "frontend": "100% on tested flows"},
+  "test_credentials": "admin@learnersplanet.com / finlit@2026; test_teacher_1 / testpassword; classmate_g3 / testpass123; wallet_demo_parent / testpass123",
+  "seed_data_creation": "Each test creates TEST_-prefixed repo items + TEST_-prefixed teacher quests; all are deleted in-test. Access settings snapshotted ({visibility:'specific', allowed_schools:[]}) and restored.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Preview environment currently has repository access-settings visibility='specific' with allowed_schools=[]. Teachers get access_denied until an admin either sets visibility='all' or adds the teacher's school_id. For API/UI tests, temporarily PUT /api/admin/repository/access-settings {visibility:'all', allowed_schools:[]} and restore after. The real child submit endpoint is /api/child/quests/{id}/submit in routes/quests.py; the stub /api/child/quests-new/{id}/submit in routes/child.py does NOT mark answers. Teacher dashboard requires navigating into a classroom (Demo Class) before the 'Quest' creation button is available.",
+  "rca of the issue": "N/A — no bugs found that block the review requirements. The two submit endpoints with the same base path but different suffixes is a latent risk; current frontend uses the correct one."
+}
