@@ -727,6 +727,11 @@ export default function ContentManagement({ user }) {
     }
   };
   
+  // Some saved items have no title, which must not crash the search
+  const matchesSearch = (item) => [item.title, item.description].some(
+    (text) => String(text ?? '').toLowerCase().includes(repoSearchQuery.toLowerCase())
+  );
+  
   // Returns { min, max } grade range effective for the active curriculum
   // filter: the curriculum-specific override when one exists, else the
   // item's own grade range.
@@ -1649,11 +1654,7 @@ export default function ContentManagement({ user }) {
                         .flatMap(topic => 
                           (topic.subtopics || [])
                             .filter(matchesGradeFilter)
-                            .filter(sub => 
-                              !repoSearchQuery || 
-                              sub.title.toLowerCase().includes(repoSearchQuery.toLowerCase()) ||
-                              (sub.description && sub.description.toLowerCase().includes(repoSearchQuery.toLowerCase()))
-                            )
+                            .filter(matchesSearch)
                             .map(subtopic => ({ ...subtopic, parentTopic: topic }))
                         )
                         .map(subtopic => (
@@ -1736,14 +1737,7 @@ export default function ContentManagement({ user }) {
                             return false;
                           }
                           
-                          // Filter by search
-                          if (repoSearchQuery) {
-                            const query = repoSearchQuery.toLowerCase();
-                            return content.title.toLowerCase().includes(query) || 
-                                   (content.description && content.description.toLowerCase().includes(query));
-                          }
-                          
-                          return true;
+                          return matchesSearch(content);
                         })
                         .map(content => {
                           // Find parent subtopic and topic
@@ -1890,7 +1884,7 @@ export default function ContentManagement({ user }) {
                        topics.filter(t => repoTopicFilter === 'all' || t.topic_id === repoTopicFilter)
                         .flatMap(t => t.subtopics || [])
                         .filter(matchesGradeFilter)
-                        .filter(sub => !repoSearchQuery || sub.title.toLowerCase().includes(repoSearchQuery.toLowerCase())).length === 0)) &&
+                        .filter(matchesSearch).length === 0)) &&
                      ((repoTypeFilter === 'all' || repoTypeFilter === 'content') && 
                       filteredContent.filter(c => {
                         if (repoContentTypeFilter !== 'all' && c.content_type !== repoContentTypeFilter) return false;
@@ -1898,10 +1892,7 @@ export default function ContentManagement({ user }) {
                           const parentTopic = topics.find(t => t.subtopics?.some(s => s.topic_id === c.topic_id));
                           if (parentTopic?.topic_id !== repoTopicFilter) return false;
                         }
-                        if (repoSearchQuery) {
-                          return c.title.toLowerCase().includes(repoSearchQuery.toLowerCase());
-                        }
-                        return true;
+                        return matchesSearch(c);
                       }).length === 0) && (
                       <tr>
                         <td colSpan={6} className="px-4 py-12 text-center text-gray-500">
