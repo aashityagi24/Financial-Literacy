@@ -40,7 +40,7 @@ import { MoneyBreakdownChart } from '@/components/MoneyBreakdownChart';
 // MoneyMastersPurchase import intentionally removed — its dashboard banner is
 // commented out below while the module is paused; restore both together.
 
-const gradeLabels = ['Starter', 'Grade 1', 'Grade 2', 'Grade 3', 'Grade 4', 'Grade 5', 'Grade 6', 'Grade 7', 'Grade 8', 'Grade 9'];
+const gradeLabels = ['Starter', 'Grade 1', 'Grade 2', 'Grade 3', 'Grade 4', 'Grade 5', 'Grade 6', 'Grade 7', 'Grade 8', 'Grade 9', 'Grade 10', 'Grade 11', 'Grade 12'];
 
 // Friendly label for a pending "My Wallet" transaction so parents can trace what they owe.
 const PENDING_TYPE_LABELS = {
@@ -1092,6 +1092,9 @@ export default function ParentDashboard({ user }) {
                           <option value={7}>Grade 7</option>
                           <option value={8}>Grade 8</option>
                           <option value={9}>Grade 9</option>
+                          <option value={10}>Grade 10</option>
+                          <option value={11}>Grade 11</option>
+                          <option value={12}>Grade 12</option>
                         </select>
                       </div>
 

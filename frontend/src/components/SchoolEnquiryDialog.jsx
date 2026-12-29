@@ -138,6 +138,9 @@ export function SchoolEnquiryDialog({ open, onOpenChange }) {
                 { key: 'grade_7', label: 'Grade 7' },
                 { key: 'grade_8', label: 'Grade 8' },
                 { key: 'grade_9', label: 'Grade 9' },
+                { key: 'grade_10', label: 'Grade 10' },
+                { key: 'grade_11', label: 'Grade 11' },
+                { key: 'grade_12', label: 'Grade 12' },
               ].map(({ key, label }) => (
                 <button
                   key={key}

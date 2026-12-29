@@ -62,7 +62,7 @@ class PlanConfigUpdate(BaseModel):
 
 class BatchCreate(BaseModel):
     name: str
-    grades: List[int]  # one or more of 0-9 (K-9)
+    grades: List[int]  # one or more of 0-12 (K-12)
     start_date: str  # ISO date
     end_date: str    # ISO date
     price: int        # INR
@@ -1146,8 +1146,8 @@ async def create_money_masters_batch(batch: BatchCreate, request: Request):
     grades = sorted(set(batch.grades))
     if not grades:
         raise HTTPException(status_code=400, detail="Select at least one grade")
-    if any(g < 0 or g > 9 for g in grades):
-        raise HTTPException(status_code=400, detail="Grade must be between 0 (K) and 9")
+    if any(g < 0 or g > 12 for g in grades):
+        raise HTTPException(status_code=400, detail="Grade must be between 0 (K) and 12")
     if batch.price <= 0:
         raise HTTPException(status_code=400, detail="Price must be greater than 0")
     discount_percent = batch.discount_percent or 0
@@ -1217,8 +1217,8 @@ async def update_money_masters_batch(batch_id: str, updates: BatchUpdate, reques
         grades = sorted(set(updates.grades))
         if not grades:
             raise HTTPException(status_code=400, detail="Select at least one grade")
-        if any(g < 0 or g > 9 for g in grades):
-            raise HTTPException(status_code=400, detail="Grade must be between 0 (K) and 9")
+        if any(g < 0 or g > 12 for g in grades):
+            raise HTTPException(status_code=400, detail="Grade must be between 0 (K) and 12")
         fields["grades"] = grades
     if updates.price is not None:
         if updates.price <= 0:
@@ -1462,8 +1462,8 @@ async def submit_call_request(req: CallRequest):
         raise HTTPException(status_code=400, detail="Invalid program selection")
     if req.audience not in ["parent", "school"]:
         raise HTTPException(status_code=400, detail="Invalid audience selection")
-    if req.child_grade < 0 or req.child_grade > 9:
-        raise HTTPException(status_code=400, detail="Grade must be between 0 (K) and 9")
+    if req.child_grade < 0 or req.child_grade > 12:
+        raise HTTPException(status_code=400, detail="Grade must be between 0 (K) and 12")
 
     call_request = {
         "request_id": f"call_{uuid.uuid4().hex[:12]}",
@@ -1558,8 +1558,8 @@ async def public_money_masters_curriculum(min_grade: int, max_grade: int):
     Powers the 'Lessons' tab on the Entrepreneurship Workshop age-track
     section. No auth, no completion/unlock state — display only."""
     db = get_db()
-    if not (0 <= min_grade <= max_grade <= 9):
-        raise HTTPException(status_code=400, detail="Grade range must satisfy 0 <= min_grade <= max_grade <= 9")
+    if not (0 <= min_grade <= max_grade <= 12):
+        raise HTTPException(status_code=400, detail="Grade range must satisfy 0 <= min_grade <= max_grade <= 12")
     projection = {"_id": 0, "topic_id": 1, "title": 1, "description": 1, "icon": 1, "order": 1}
     topics = await db.content_topics.find({
         "parent_id": None,
@@ -1592,8 +1592,8 @@ async def submit_trial_enquiry(enquiry: TrialEnquiryRequest):
         raise HTTPException(status_code=400, detail="Valid phone number is required")
     if not email or "@" not in email:
         raise HTTPException(status_code=400, detail="Valid email is required")
-    if enquiry.child_grade < 0 or enquiry.child_grade > 9:
-        raise HTTPException(status_code=400, detail="Grade must be between 0 (K) and 9")
+    if enquiry.child_grade < 0 or enquiry.child_grade > 12:
+        raise HTTPException(status_code=400, detail="Grade must be between 0 (K) and 12")
     state = enquiry.state.strip()
     city = enquiry.city.strip()
     if not state:

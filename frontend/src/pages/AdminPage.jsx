@@ -992,6 +992,9 @@ export default function AdminPage({ user }) {
                             <SelectItem value="7">7th Grade</SelectItem>
                             <SelectItem value="8">8th Grade</SelectItem>
                             <SelectItem value="9">9th Grade</SelectItem>
+                            <SelectItem value="10">10th Grade</SelectItem>
+                            <SelectItem value="11">11th Grade</SelectItem>
+                            <SelectItem value="12">12th Grade</SelectItem>
                           </SelectContent>
                         </Select>
                       </div>
@@ -1083,6 +1086,9 @@ export default function AdminPage({ user }) {
                           <SelectItem value="7">7th Grade</SelectItem>
                           <SelectItem value="8">8th Grade</SelectItem>
                           <SelectItem value="9">9th Grade</SelectItem>
+                          <SelectItem value="10">10th Grade</SelectItem>
+                          <SelectItem value="11">11th Grade</SelectItem>
+                          <SelectItem value="12">12th Grade</SelectItem>
                         </SelectContent>
                       </Select>
                     </div>
@@ -1179,6 +1185,9 @@ export default function AdminPage({ user }) {
                           <SelectItem value="7">7th Grade</SelectItem>
                           <SelectItem value="8">8th Grade</SelectItem>
                           <SelectItem value="9">9th Grade</SelectItem>
+                          <SelectItem value="10">10th Grade</SelectItem>
+                          <SelectItem value="11">11th Grade</SelectItem>
+                          <SelectItem value="12">12th Grade</SelectItem>
                         </SelectContent>
                       </Select>
                     </div>
@@ -1251,6 +1260,9 @@ export default function AdminPage({ user }) {
                   <SelectItem value="7">Grade 7</SelectItem>
                   <SelectItem value="8">Grade 8</SelectItem>
                   <SelectItem value="9">Grade 9</SelectItem>
+                  <SelectItem value="10">Grade 10</SelectItem>
+                  <SelectItem value="11">Grade 11</SelectItem>
+                  <SelectItem value="12">Grade 12</SelectItem>
                 </SelectContent>
               </Select>
               <Select value={filters.school} onValueChange={(v) => setFilters({...filters, school: v})}>
@@ -1426,6 +1438,9 @@ export default function AdminPage({ user }) {
                             <SelectItem value="7">Grade 7</SelectItem>
                             <SelectItem value="8">Grade 8</SelectItem>
                             <SelectItem value="9">Grade 9</SelectItem>
+                            <SelectItem value="10">Grade 10</SelectItem>
+                            <SelectItem value="11">Grade 11</SelectItem>
+                            <SelectItem value="12">Grade 12</SelectItem>
                           </SelectContent>
                         </Select>
                       </td>

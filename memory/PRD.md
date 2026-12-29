@@ -179,6 +179,7 @@ A gamified financial literacy learning application for children (K-5) with disti
 - Preview repository access is `specific` with no schools, so the test teacher sees no repository button until changed.
 - **Add a child to a plan (Dec 2026)**: parents with an active plan cannot link/create more children than paid for (`services/child_seats.py`; also child-initiated add-parent). Extra child = admin's 2nd-5th child price for the plan, pro-rated to days left, ending with the plan. Razorpay `/api/subscriptions/child-seats` (`routes/child_seats.py`, orders in `child_seat_orders`); success increments `num_children` and `amount`. UI `ChildSeats.jsx` in Link Child dialog and Profile. Preview Razorpay keys are LIVE: never create real orders in tests.
 - Open: no Razorpay webhook (payment completed with browser closed is not credited); renewing with fewer children than linked is not limited.
+- **Grades 10-12 (Dec 2026)**: grades run K(0)-12 everywhere. Grades 10-12 behave like 6-9 (stocks, `hasStocks`/`STOCK_GRADES` 6-12). The shared stock companies were extended to 12 (`migrate_stocks_to_grade_12`); lessons, words, quests, store items etc. were NOT extended: admin creates them. Workshop "Teenpreneur" track is 6-12. Grade lists are duplicated per page (no shared constant).
 - See `CHANGELOG.md` for the full chronological implementation log and `ROADMAP.md` for the prioritized backlog.
 
 ## Performance Architecture (Oct–Nov 2026)

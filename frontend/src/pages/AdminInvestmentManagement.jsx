@@ -306,7 +306,7 @@ export default function AdminInvestmentManagement({ user }) {
           <h3 className="font-bold text-blue-800 mb-1">Investment System</h3>
           <p className="text-sm text-blue-700">
             <strong>Plants</strong> (for Grades 1-5): Seeds grow over time based on growth rate. 
-            <strong> Stocks</strong> (for Grades 6-9): Prices move three times a day based on volatility. 
+            <strong> Stocks</strong> (for Grades 6-12): Prices move three times a day based on volatility. 
             Click &quot;Simulate Market Day&quot; to manually trigger price changes, or wait for the automated daily update.
           </p>
         </div>

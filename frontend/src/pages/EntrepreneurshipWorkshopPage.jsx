@@ -23,7 +23,7 @@ import { PricingOffer } from '@/components/PricingOffer';
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
 
-const GRADE_LABELS = ['Kindergarten', 'Grade 1', 'Grade 2', 'Grade 3', 'Grade 4', 'Grade 5', 'Grade 6', 'Grade 7', 'Grade 8', 'Grade 9'];
+const GRADE_LABELS = ['Kindergarten', 'Grade 1', 'Grade 2', 'Grade 3', 'Grade 4', 'Grade 5', 'Grade 6', 'Grade 7', 'Grade 8', 'Grade 9', 'Grade 10', 'Grade 11', 'Grade 12'];
 
 // Compact label for a batch's grade coverage, e.g. [1,2] -> "Grade 1 – Grade 2",
 // so a single multi-grade batch shows one card instead of one per grade.
@@ -47,7 +47,7 @@ const highlights = [
   { icon: PiggyBank, title: "Smart Money Management", description: "Every founder starts with money basics. As kids grow, the focus shifts — from saving and earning, to deciding what to do with the profit they make.", color: "#3D5A80" },
 ];
 
-// Age tracks. Grade numbers follow the platform-wide K=0..9 scale (backend
+// Age tracks. Grade numbers follow the platform-wide K=0..12 scale (backend
 // content topics / live classes / Money Masters batches are tagged this way).
 const TRACKS = [
   {
@@ -69,9 +69,9 @@ const TRACKS = [
   {
     id: 'teenpreneur',
     label: 'Teenpreneur',
-    ageLabel: 'Ages 11–14',
+    ageLabel: 'Ages 11–17',
     minGrade: 6,
-    maxGrade: 9,
+    maxGrade: 12,
     description: "Building a real founder mindset: market research, pitching to investors, managing a venture's finances, and the money habits (saving, investing, credit) that carry into adulthood.",
   },
 ];

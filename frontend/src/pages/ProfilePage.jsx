@@ -58,9 +58,12 @@ export default function ProfilePage({ user, setUser }) {
     { value: '7', label: 'Grade 7' },
     { value: '8', label: 'Grade 8' },
     { value: '9', label: 'Grade 9' },
+    { value: '10', label: 'Grade 10' },
+    { value: '11', label: 'Grade 11' },
+    { value: '12', label: 'Grade 12' },
   ];
   
-  const gradeNames = ['Starter', 'Grade 1', 'Grade 2', 'Grade 3', 'Grade 4', 'Grade 5', 'Grade 6', 'Grade 7', 'Grade 8', 'Grade 9'];
+  const gradeNames = ['Starter', 'Grade 1', 'Grade 2', 'Grade 3', 'Grade 4', 'Grade 5', 'Grade 6', 'Grade 7', 'Grade 8', 'Grade 9', 'Grade 10', 'Grade 11', 'Grade 12'];
   
   useEffect(() => {
     if (user?.role === 'child') {

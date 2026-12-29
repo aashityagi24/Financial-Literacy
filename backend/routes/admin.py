@@ -304,7 +304,7 @@ async def update_user_role(user_id: str, request: Request):
 
 @router.put("/users/{user_id}/grade")
 async def update_user_grade(user_id: str, request: Request):
-    """Update user grade (K=0, 1-9)"""
+    """Update user grade (K=0, 1-12)"""
     from services.auth import require_admin
     db = get_db()
     await require_admin(request)
@@ -312,7 +312,7 @@ async def update_user_grade(user_id: str, request: Request):
     body = await request.json()
     new_grade = body.get("grade")
     
-    if new_grade is not None and (not isinstance(new_grade, int) or new_grade < 0 or new_grade > 9):
+    if new_grade is not None and (not isinstance(new_grade, int) or new_grade < 0 or new_grade > 12):
         raise HTTPException(status_code=400, detail="Grade must be 0 (K) through 9")
     
     result = await db.users.update_one(
@@ -1098,7 +1098,7 @@ async def admin_create_investment_stock(request: Request):
         "trend": body.get("trend", 0),
         "logo_url": body.get("logo_url"),
         "min_grade": body.get("min_grade", 6),
-        "max_grade": body.get("max_grade", 9),
+        "max_grade": body.get("max_grade", 12),
         "is_active": True,
         "created_at": datetime.now(timezone.utc).isoformat()
     })

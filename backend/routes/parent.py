@@ -151,8 +151,8 @@ async def parent_create_child(data: ParentCreateChildRequest, request: Request):
     
     if not data.email and not data.username:
         raise HTTPException(status_code=400, detail="Either an email or a username is required")
-    if not (0 <= (data.grade or 0) <= 9):
-        raise HTTPException(status_code=400, detail="Grade must be between Starter (0) and Grade 9")
+    if not (0 <= (data.grade or 0) <= 12):
+        raise HTTPException(status_code=400, detail="Grade must be between Starter (0) and Grade 12")
     
     await require_free_seat(db, parent)
     

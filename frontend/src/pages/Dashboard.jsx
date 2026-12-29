@@ -26,7 +26,7 @@ export default function Dashboard({ user, setUser }) {
   const [gardenSummary, setGardenSummary] = useState({ planted: 0, thirsty: 0, total: 0 });
   const showAnimations = useFirstVisitAnimation('dashboard');
   
-  const gradeNames = ['Starter', 'Grade 1', 'Grade 2', 'Grade 3', 'Grade 4', 'Grade 5', 'Grade 6', 'Grade 7', 'Grade 8', 'Grade 9'];
+  const gradeNames = ['Starter', 'Grade 1', 'Grade 2', 'Grade 3', 'Grade 4', 'Grade 5', 'Grade 6', 'Grade 7', 'Grade 8', 'Grade 9', 'Grade 10', 'Grade 11', 'Grade 12'];
   const LESSON_TYPE_EMOJI = { worksheet: '📝', activity: '🎮', book: '📖', workbook: '📓', video: '🎬' };
   
   // Redirect non-child users to their respective dashboards

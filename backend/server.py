@@ -1747,9 +1747,10 @@ if _REACT_BUILD.exists():
 @app.on_event("startup")
 async def startup_scheduler():
     """Start the scheduler when the app starts"""
-    from services.grade_features import migrate_garden_and_stock_grades, migrate_words_to_grade_9
+    from services.grade_features import migrate_garden_and_stock_grades, migrate_stocks_to_grade_12, migrate_words_to_grade_9
     await migrate_garden_and_stock_grades(db)
     await migrate_words_to_grade_9(db)
+    await migrate_stocks_to_grade_12(db)
     from services.badge_rules import migrate_manual_badges
     await migrate_manual_badges(db)
 
