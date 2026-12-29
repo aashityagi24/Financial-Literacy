@@ -68,6 +68,7 @@ const AdminSubscriptionManagement = lazy(() => import("@/pages/AdminSubscription
 
 
 import ContentProtection from "@/components/ContentProtection";
+import { ErrorScreen } from "@/components/ErrorScreen";
 import { useUploadProgress, UploadProgressBar } from "@/components/UploadProgress";
 
 // Components
@@ -528,9 +529,11 @@ function App() {
           (e.g. FinancialLiteracyPage's session_expired message) — sibling effects
           run in JSX order, so this must come first. */}
       <Toaster position="top-right" richColors />
-      <BrowserRouter>
-        <AppRouter />
-      </BrowserRouter>
+      <ErrorScreen>
+        <BrowserRouter>
+          <AppRouter />
+        </BrowserRouter>
+      </ErrorScreen>
       <UploadProgressBar progress={progress} />
     </div>
   );
