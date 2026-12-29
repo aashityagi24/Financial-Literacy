@@ -17,6 +17,7 @@ def get_db():
         raise RuntimeError("Database not initialized")
     return _db
 
+from services.child_seats import require_free_seat
 from services.quest_marking import hide_answers
 
 router = APIRouter(prefix="/child", tags=["child"])
@@ -366,6 +367,8 @@ async def add_parent(request: Request):
     
     if existing:
         return {"message": "Already connected to this parent", "parent_name": parent.get("name")}
+    
+    await require_free_seat(db, parent, user["user_id"])
     
     # Create link
     await db.parent_child_links.insert_one({

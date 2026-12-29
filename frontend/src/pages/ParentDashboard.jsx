@@ -11,6 +11,7 @@ import {
   Filter, ArrowLeft, ArrowRight, HandCoins, AlertTriangle, RefreshCw,
   Briefcase, Heart, DollarSign, CreditCard, Banknote, IndianRupee, MousePointerClick
 } from 'lucide-react';
+import { ChildSeatOffer, useChildSeats } from '@/components/ChildSeats';
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Progress } from "@/components/ui/progress";
@@ -121,6 +122,9 @@ export default function ParentDashboard({ user }) {
   // Brand-new child without email — parent picks username + password.
   const [newChildForm, setNewChildForm] = useState({ name: '', username: '', password: '', grade: 0 });
   const [newChildCreds, setNewChildCreds] = useState(null);
+  const [childSeats, refreshChildSeats] = useChildSeats();
+  // Keep new login details on screen even when that child used the last place
+  const needsSeat = childSeats?.has_plan && !childSeats.can_link && !newChildCreds;
   const [choreForm, setChoreForm] = useState({ 
     child_id: '', 
     title: '', 
@@ -336,6 +340,7 @@ export default function ParentDashboard({ user }) {
       setShowLinkChild(false);
       setLinkEmail('');
       fetchData();
+      refreshChildSeats();
     } catch (error) {
       toast.error(error.response?.data?.detail || 'Failed to link child');
     }
@@ -355,6 +360,7 @@ export default function ParentDashboard({ user }) {
       setShowLinkChild(false);
       setLinkExistingForm({ username: '', password: '' });
       fetchData();
+      refreshChildSeats();
     } catch (error) {
       toast.error(error.response?.data?.detail || 'Failed to link child');
     }
@@ -389,6 +395,7 @@ export default function ParentDashboard({ user }) {
       toast.success(`${child.name || 'Child'} created and linked to your account`);
       setNewChildForm({ name: '', username: '', password: '', grade: 0 });
       fetchData();
+      refreshChildSeats();
     } catch (error) {
       toast.error(error.response?.data?.detail || 'Failed to create child');
     }
@@ -948,6 +955,7 @@ export default function ParentDashboard({ user }) {
                 open={showLinkChild}
                 onOpenChange={(o) => {
                   setShowLinkChild(o);
+                  if (o) refreshChildSeats();
                   if (!o) {
                     setNewChildCreds(null);
                     setLinkChildTab('existing');
@@ -968,6 +976,9 @@ export default function ParentDashboard({ user }) {
                       Link a Child
                     </DialogTitle>
                   </DialogHeader>
+                  {needsSeat ? (
+                    <ChildSeatOffer seats={childSeats} user={user} onPaid={() => { refreshChildSeats(); setShowLinkChild(true); }} onCheckoutOpen={() => setShowLinkChild(false)} />
+                  ) : (
                   <Tabs value={linkChildTab} onValueChange={setLinkChildTab} className="mt-4">
                     <TabsList className="grid grid-cols-3 w-full bg-[#E0FBFC]">
                       <TabsTrigger value="existing" data-testid="link-tab-existing">Existing Account</TabsTrigger>
@@ -1112,6 +1123,7 @@ export default function ParentDashboard({ user }) {
                       </button>
                     </TabsContent>
                   </Tabs>
+                  )}
                 </DialogContent>
               </Dialog>
               {/* First-time walkthrough nudge — only when no child is linked and welcome tour is done */}

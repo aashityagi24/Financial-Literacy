@@ -177,6 +177,8 @@ A gamified financial literacy learning application for children (K-5) with disti
 - **Repository questions and drafts (Dec 2026)**: resources have `questions` (`services/repository_questions.py`) and `is_published` (new = Draft; missing = Published; teachers see Published only). Shared editor `QuestionsEditor.jsx`; picker `RepositoryPicker.jsx` with preview; selecting a resource copies questions into the teacher's quest (add/replace/keep prompt).
 - Open (not fixed, reported to user): `/child/quests-new/{id}/submit` stub rewards without marking; teacher quest create/update does not validate question shape; blank option rows in teacher answer analytics; upload endpoints have no auth.
 - Preview repository access is `specific` with no schools, so the test teacher sees no repository button until changed.
+- **Add a child to a plan (Dec 2026)**: parents with an active plan cannot link/create more children than paid for (`services/child_seats.py`; also child-initiated add-parent). Extra child = admin's 2nd-5th child price for the plan, pro-rated to days left, ending with the plan. Razorpay `/api/subscriptions/child-seats` (`routes/child_seats.py`, orders in `child_seat_orders`); success increments `num_children` and `amount`. UI `ChildSeats.jsx` in Link Child dialog and Profile. Preview Razorpay keys are LIVE: never create real orders in tests.
+- Open: no Razorpay webhook (payment completed with browser closed is not credited); renewing with fewer children than linked is not limited.
 - See `CHANGELOG.md` for the full chronological implementation log and `ROADMAP.md` for the prioritized backlog.
 
 ## Performance Architecture (Oct–Nov 2026)

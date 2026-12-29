@@ -5,6 +5,7 @@ import { API } from '@/App';
 import { uploadFile } from '@/utils/chunkedUpload';
 import { toast } from 'sonner';
 import { User, ChevronLeft, LogOut, GraduationCap, Edit2, Save, Users, School, UserPlus, Megaphone, X, CreditCard, Calendar, Lock, Camera, KeyRound } from 'lucide-react';
+import { ChildSeatOffer, useChildSeats } from '@/components/ChildSeats';
 import {
   Select,
   SelectContent,
@@ -39,6 +40,7 @@ export default function ProfilePage({ user, setUser }) {
   
   // Parent profile states
   const [subscription, setSubscription] = useState(null);
+  const [childSeats, refreshChildSeats] = useChildSeats(user?.role === 'parent');
   const [showChangePassword, setShowChangePassword] = useState(false);
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -493,6 +495,19 @@ export default function ProfilePage({ user, setUser }) {
                 <div className="bg-[#FEE2E2] rounded-xl px-4 py-2 text-center">
                   <span className="text-sm font-bold text-[#EE6C4D]">Expired</span>
                 </div>
+              )}
+              <ChildSeatOffer
+                seats={childSeats}
+                user={user}
+                onPaid={() => {
+                  refreshChildSeats();
+                  axios.get(`${API}/subscriptions/my-subscription`).then((res) => setSubscription(res.data?.subscription));
+                }}
+              />
+              {childSeats?.can_link && (
+                <Link to="/parent-dashboard" className="block text-center text-sm font-bold text-[#1D3557] underline" data-testid="profile-link-child-link">
+                  Link a child from your dashboard
+                </Link>
               )}
             </div>
           </div>

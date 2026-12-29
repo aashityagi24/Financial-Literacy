@@ -20,6 +20,8 @@ def get_db():
         raise RuntimeError("Database not initialized")
     return _db
 
+from services.child_seats import require_free_seat
+
 router = APIRouter(prefix="/parent", tags=["parent"])
 
 class LinkChildRequest(BaseModel):
@@ -152,6 +154,8 @@ async def parent_create_child(data: ParentCreateChildRequest, request: Request):
     if not (0 <= (data.grade or 0) <= 9):
         raise HTTPException(status_code=400, detail="Grade must be between Starter (0) and Grade 9")
     
+    await require_free_seat(db, parent)
+    
     try:
         created = await create_child_user(
             db,
@@ -208,6 +212,7 @@ async def link_child(data: LinkChildRequest, request: Request):
     })
     if existing:
         raise HTTPException(status_code=400, detail="Child already linked")
+    await require_free_seat(db, parent, child["user_id"])
     
     link_doc = {
         "link_id": f"link_{uuid.uuid4().hex[:12]}",
@@ -253,6 +258,7 @@ async def link_child_by_username(data: LinkChildByUsernameRequest, request: Requ
     })
     if existing:
         raise HTTPException(status_code=400, detail="This child is already linked to your account")
+    await require_free_seat(db, parent, child["user_id"])
 
     link_doc = {
         "link_id": f"link_{uuid.uuid4().hex[:12]}",

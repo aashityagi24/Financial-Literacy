@@ -194,6 +194,7 @@ from routes import repository as repository_routes
 from routes import activity as activity_routes
 from routes import jobs as jobs_routes
 from routes import subscriptions as subscription_routes
+from routes import child_seats as child_seat_routes
 from routes import live_classes as live_classes_routes
 
 # Initialize database in modules
@@ -249,6 +250,7 @@ api_router.include_router(repository_routes.router)
 api_router.include_router(activity_routes.router)
 api_router.include_router(jobs_routes.router)
 api_router.include_router(subscription_routes.router)
+api_router.include_router(child_seat_routes.router)
 api_router.include_router(live_classes_routes.router)
 
 # ============== MODELS ==============
